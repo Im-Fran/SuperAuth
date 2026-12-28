@@ -1,0 +1,22 @@
+package cl.franciscosolis.superauth.auth
+
+import java.util.Locale
+
+enum class JoinRefusal { BAD_NAME, ALREADY_ONLINE, WRONG_CASE }
+
+private val NAME = Regex("[A-Za-z0-9_]{3,16}")
+private const val NAMESPACE = "superauth:"
+
+/** Why a connection as [name] must not get in, or `null` if it may. */
+fun refuseJoin(name: String, online: Collection<String>, registeredName: String?): JoinRefusal? = when {
+    !NAME.matches(name) -> JoinRefusal.BAD_NAME
+    online.any { it.equals(name, ignoreCase = true) } -> JoinRefusal.ALREADY_ONLINE
+    registeredName != null && registeredName != name -> JoinRefusal.WRONG_CASE
+    else -> null
+}
+
+/** Whether the command line [message] runs one of the [allowed] commands, compared by its exact name. */
+fun isAllowedCommand(message: String, allowed: Set<String>): Boolean {
+    if (!message.startsWith('/')) return false
+    return message.drop(1).substringBefore(' ').lowercase(Locale.ROOT).removePrefix(NAMESPACE) in allowed
+}

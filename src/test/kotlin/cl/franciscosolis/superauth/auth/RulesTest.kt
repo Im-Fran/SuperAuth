@@ -1,0 +1,31 @@
+package cl.franciscosolis.superauth.auth
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class RulesTest {
+
+    private val allowed = setOf("login", "l", "register")
+
+    @Test
+    fun `allows exactly the authentication commands`() {
+        assertTrue(isAllowedCommand("/login secret", allowed))
+        assertTrue(isAllowedCommand("/LOGIN x", allowed))
+        assertTrue(isAllowedCommand("/superauth:login x", allowed))
+        listOf("/op x login", "/loginx", "/essentials:l x", "/minecraft:msg a register", "/", "login").forEach {
+            assertFalse(isAllowedCommand(it, allowed), it)
+        }
+    }
+
+    @Test
+    fun `refuses bad, duplicated and differently cased names`() {
+        assertEquals(JoinRefusal.BAD_NAME, refuseJoin("a b", emptyList(), null))
+        assertEquals(JoinRefusal.BAD_NAME, refuseJoin("ab", emptyList(), null))
+        assertEquals(JoinRefusal.ALREADY_ONLINE, refuseJoin("fran", listOf("Fran"), "Fran"))
+        assertEquals(JoinRefusal.WRONG_CASE, refuseJoin("fran", emptyList(), "Fran"))
+        assertNull(refuseJoin("Fran", emptyList(), "Fran"))
+    }
+}
