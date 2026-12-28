@@ -2,7 +2,7 @@
 
 Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
 
-**Estado: fase 1 de 7.** En Paper hay registro y login por comando, y nada se puede hacer antes. Velocity y BungeeCord solo abren la base de datos. Aún no se ha probado en un servidor real ([pruebas pendientes](docs/pruebas-fase-1.md)).
+**Estado: fase 1 de 7.** En Paper hay registro y login por comando, y nada se puede hacer antes. Velocity y BungeeCord solo abren la base de datos. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([pruebas](docs/pruebas-fase-1.md)).
 
 ## Requisitos
 
