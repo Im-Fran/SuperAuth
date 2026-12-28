@@ -1,6 +1,16 @@
 package cl.franciscosolis.superauth.paper
 
 import org.bukkit.Material
+import org.bukkit.damage.DamageSource
+import org.bukkit.damage.DamageType
+import org.bukkit.entity.EntityType
+import org.bukkit.entity.Hanging
+import org.bukkit.entity.Vehicle
+import org.bukkit.event.hanging.HangingBreakByEntityEvent
+import org.bukkit.event.player.PlayerEditBookEvent
+import org.bukkit.event.vehicle.VehicleDamageEvent
+import org.bukkit.event.vehicle.VehicleDestroyEvent
+import org.bukkit.inventory.meta.BookMeta
 import org.bukkit.event.Cancellable
 import org.bukkit.event.Event
 import org.bukkit.event.block.BlockBreakEvent
@@ -60,6 +70,19 @@ class BlockListenerTest {
         assertFalse(cancelled(broke()))
         assertFalse(cancelled(dropped()))
         assertFalse(cancelled(command("/spawn")))
+    }
+
+    @Test
+    fun `cancels damage to vehicles and frames, and editing books`() {
+        val boat = player.world.spawnEntity(player.location, EntityType.OAK_BOAT) as Vehicle
+        val frame = player.world.spawnEntity(player.location, EntityType.ITEM_FRAME) as Hanging
+        val book = ItemStack(Material.WRITABLE_BOOK).itemMeta as BookMeta
+        val hit = DamageSource.builder(DamageType.GENERIC).build()
+
+        assertTrue(cancelled(VehicleDamageEvent(boat, hit, player, 1.0)))
+        assertTrue(cancelled(VehicleDestroyEvent(boat, hit, player)))
+        assertTrue(cancelled(HangingBreakByEntityEvent(frame, player, hit)))
+        assertTrue(cancelled(PlayerEditBookEvent(player, 0, book, book, false)))
     }
 
     @Test

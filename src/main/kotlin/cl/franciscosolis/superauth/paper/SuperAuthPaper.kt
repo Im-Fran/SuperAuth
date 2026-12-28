@@ -46,7 +46,7 @@ class SuperAuthPaper : JavaPlugin() {
         server.pluginManager.registerEvents(connections, this)
         val commands = AuthCommands(auth).also { it.register() }
         server.pluginManager.registerEvents(
-            BlockListener(auth.state, commands::allows, settings.blockedActions, commands.labels) { player ->
+            BlockListener(auth.state, commands::allows, settings.blockedActions, secret) { player ->
                 auth.messages.send(player, "warning.password-in-chat")
             },
             this,

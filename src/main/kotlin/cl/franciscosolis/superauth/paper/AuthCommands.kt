@@ -18,15 +18,12 @@ class AuthCommands(private val auth: PaperAuth) {
     private val ours = mutableSetOf<Command>()
     private val preAuth = auth.settings.register.all + auth.settings.login.all
 
-    /** Command and alias names that authenticate, for those typed without the slash. */
-    val labels: Set<String> = preAuth.toSet()
-
     /**
      * Whether an unauthenticated player may run the command line [message]. A name that another plugin
      * holds runs its command, not ours, so only `superauth:name` gets through then.
      */
     fun allows(message: String): Boolean {
-        if (!isAllowedCommand(message, labels)) return false
+        if (!isAllowedCommand(message, preAuth.toSet())) return false
         val label = message.drop(1).substringBefore(' ').lowercase(Locale.ROOT)
         return ':' in label || Bukkit.getCommandMap().getCommand(label) in ours
     }

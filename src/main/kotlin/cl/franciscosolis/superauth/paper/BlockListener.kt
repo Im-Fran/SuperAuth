@@ -2,6 +2,7 @@ package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.superauth.auth.looksLikeAuthCommand
 import io.papermc.paper.event.player.AsyncChatEvent
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.entity.Entity
 import org.bukkit.entity.Player
@@ -16,6 +17,10 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent
 import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityPickupItemEvent
 import org.bukkit.event.entity.PlayerDeathEvent
+import org.bukkit.event.hanging.HangingBreakByEntityEvent
+import org.bukkit.event.player.PlayerEditBookEvent
+import org.bukkit.event.vehicle.VehicleDamageEvent
+import org.bukkit.event.vehicle.VehicleDestroyEvent
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.inventory.InventoryOpenEvent
@@ -111,12 +116,29 @@ class BlockListener(
     fun onBucketEmpty(event: PlayerBucketEmptyEvent) = block("block-place", event.player, event)
 
     @EventHandler(priority = LOWEST)
+    fun onAttack(event: PrePlayerAttackEntityEvent) = block("damage", event.player, event)
+
+    @EventHandler(priority = LOWEST)
+    fun onVehicleDamage(event: VehicleDamageEvent) = block("damage", source(event.attacker), event)
+
+    @EventHandler(priority = LOWEST)
+    fun onVehicleDestroy(event: VehicleDestroyEvent) = block("damage", source(event.attacker), event)
+
+    @EventHandler(priority = LOWEST)
+    fun onHangingBreak(event: HangingBreakByEntityEvent) = block("block-break", source(event.remover), event)
+
+    @EventHandler(priority = LOWEST)
+    fun onEditBook(event: PlayerEditBookEvent) = block("inventory", event.player, event)
+
+    @EventHandler(priority = LOWEST)
     fun onDamage(event: EntityDamageEvent) {
         block("damage", event.entity, event)
         if (event !is EntityDamageByEntityEvent) return
-        val damager = event.damager
-        block("damage", if (damager is Projectile) damager.shooter as? Entity else damager, event)
+        block("damage", source(event.damager), event)
     }
+
+    /** Who is behind [entity]: the shooter of a projectile, or itself. */
+    private fun source(entity: Entity?): Entity? = if (entity is Projectile) entity.shooter as? Entity else entity
 
     @EventHandler(priority = LOWEST)
     fun onDrop(event: PlayerDropItemEvent) = block("item-drop", event.player, event)
