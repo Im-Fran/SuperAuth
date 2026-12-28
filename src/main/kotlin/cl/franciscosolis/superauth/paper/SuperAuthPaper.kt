@@ -7,6 +7,7 @@ import cl.franciscosolis.superauth.auth.AttemptLimiter
 import cl.franciscosolis.superauth.auth.AuthService
 import cl.franciscosolis.superauth.auth.SessionStore
 import cl.franciscosolis.superauth.auth.UserRepository
+import cl.franciscosolis.superauth.auth.looksLikeTypedPassword
 import cl.franciscosolis.superauth.auth.openDatabase
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.logging.Level
@@ -49,9 +50,15 @@ class SuperAuthPaper : JavaPlugin() {
         server.pluginManager.registerEvents(connections, this)
         val commands = AuthCommands(auth).also { it.register() }
         server.pluginManager.registerEvents(
-            BlockListener(auth.state, commands::allows, settings.blockedActions, chatGuardLabels(settings.register, settings.login, settings.changePassword)) { player ->
-                auth.messages.send(player, "warning.password-in-chat")
-            },
+            BlockListener(auth.state, commands::allows, settings.blockedActions, { message ->
+                looksLikeTypedPassword(
+                    message,
+                    login = settings.login.all.toSet(),
+                    register = settings.register.all.toSet(),
+                    other = settings.changePassword.all.toSet(),
+                    minLength = settings.passwordLength.first,
+                )
+            }) { player -> auth.messages.send(player, "warning.password-in-chat") },
             this,
         )
         // Enabled with players inside, after a reload: none of them is authenticated.

@@ -1,6 +1,5 @@
 package cl.franciscosolis.superauth.paper
 
-import cl.franciscosolis.superauth.auth.looksLikeAuthCommand
 import io.papermc.paper.event.player.AsyncChatEvent
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
@@ -46,7 +45,7 @@ class BlockListener(
     private val state: AuthState,
     private val allows: (String) -> Boolean,
     private val blocked: Set<String>,
-    private val authLabels: Set<String>,
+    private val isTypedPassword: (String) -> Boolean,
     private val warn: (Player) -> Unit,
 ) : Listener {
 
@@ -61,9 +60,10 @@ class BlockListener(
         if (locked(event.player) && !allows(event.message)) event.isCancelled = true
     }
 
+    // Even once authenticated: "login secret" would show the password to everyone.
     @EventHandler(priority = LOWEST)
     fun onChat(event: AsyncChatEvent) {
-        if (typedCommand(PlainTextComponentSerializer.plainText().serialize(event.message()))) event.isCancelled = true
+        if (isTypedPassword(PlainTextComponentSerializer.plainText().serialize(event.message()))) event.isCancelled = true
         block("chat", event.player, event)
     }
 
@@ -72,15 +72,13 @@ class BlockListener(
     @Suppress("DEPRECATION")
     @EventHandler(priority = LOWEST)
     fun onLegacyChat(event: AsyncPlayerChatEvent) {
-        if (typedCommand(event.message)) {
+        if (isTypedPassword(event.message)) {
             event.isCancelled = true
             warn(event.player)
         }
         block("chat", event.player, event)
     }
 
-    // Even once authenticated: "login secret" would show the password to everyone.
-    private fun typedCommand(message: String) = looksLikeAuthCommand(message, authLabels)
 
     @EventHandler(priority = LOWEST)
     fun onMove(event: PlayerMoveEvent) {

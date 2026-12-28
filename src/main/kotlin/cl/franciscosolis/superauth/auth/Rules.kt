@@ -7,6 +7,7 @@ enum class JoinRefusal { BAD_NAME, ALREADY_ONLINE, WRONG_CASE }
 
 private val NAME = Regex("[A-Za-z0-9_]{3,16}")
 private const val NAMESPACE = "superauth:"
+private val WHITESPACE = Regex("\\s+")
 
 /** Why a connection as [name] must not get in, or `null` if it may. */
 fun refuseJoin(name: String, online: Collection<String>, registeredName: String?): JoinRefusal? = when {
@@ -22,9 +23,28 @@ fun isAllowedCommand(message: String, allowed: Set<String>): Boolean {
     return message.drop(1).substringBefore(' ').lowercase(Locale.ROOT).removePrefix(NAMESPACE) in allowed
 }
 
-/** Whether a chat [message] is one of the [labels] with its arguments, typed without the slash. */
-fun looksLikeAuthCommand(message: String, labels: Set<String>): Boolean =
-    ' ' in message.trim() && message.trim().substringBefore(' ').lowercase(Locale.ROOT) in labels
+/**
+ * Whether a chat [message] is an authentication command typed without the slash. The arguments are
+ * the names and aliases of each command. A one letter alias is also a word people write, so it only
+ * counts with what a password looks like after it: "r u there" is just chat.
+ */
+fun looksLikeTypedPassword(
+    message: String,
+    login: Set<String>,
+    register: Set<String>,
+    other: Set<String>,
+    minLength: Int,
+): Boolean {
+    val words = message.trim().split(WHITESPACE)
+    if (words.size < 2) return false
+    val label = words[0].lowercase(Locale.ROOT)
+    if (label.length > 1) return label in login || label in register || label in other
+    return when (label) {
+        in login -> words.size == 2 && words[1].length >= minLength
+        in register -> words.size == 3 && words[1] == words[2]
+        else -> false
+    }
+}
 
 /**
  * Whether a session may let someone in from [address] without a password. From loopback every player

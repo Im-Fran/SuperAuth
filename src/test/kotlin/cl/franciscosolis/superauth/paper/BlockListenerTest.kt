@@ -41,7 +41,7 @@ class BlockListenerTest {
     @BeforeTest
     fun setUp() {
         server = MockBukkit.mock()
-        val listener = BlockListener(state, { it.startsWith("/login") }, Settings.BLOCKED_ACTIONS.toSet(), setOf("login")) {}
+        val listener = BlockListener(state, { it.startsWith("/login") }, Settings.BLOCKED_ACTIONS.toSet(), { false }) {}
         server.pluginManager.registerEvents(listener, MockBukkit.createMockPlugin())
         player = server.addPlayer()
     }

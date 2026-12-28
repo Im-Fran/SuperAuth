@@ -42,13 +42,23 @@ class RulesTest {
 
 class PasswordInChatTest {
 
-    @Test
-    fun `spots a command typed without the slash`() {
-        val labels = setOf("login", "register")
+    private fun typed(message: String) = looksLikeTypedPassword(
+        message,
+        login = setOf("login", "l"),
+        register = setOf("register", "reg", "r"),
+        other = setOf("changepassword"),
+        minLength = 8,
+    )
 
-        kotlin.test.assertTrue(looksLikeAuthCommand("Login secret123", labels))
-        kotlin.test.assertTrue(looksLikeAuthCommand("register a a", labels))
-        kotlin.test.assertFalse(looksLikeAuthCommand("login", labels))
-        kotlin.test.assertFalse(looksLikeAuthCommand("how do I login here", labels))
+    @Test
+    fun `spots a command or alias typed without the slash`() {
+        listOf("Login secret123", "register a a", "reg secret123 secret123", "changepassword a b",
+            "l secret123", "r secret123 secret123").forEach { kotlin.test.assertTrue(typed(it), it) }
+    }
+
+    @Test
+    fun `leaves ordinary chat alone`() {
+        listOf("login", "how do I login here", "r u there", "r we going", "l mao", "l that was close")
+            .forEach { kotlin.test.assertFalse(typed(it), it) }
     }
 }
