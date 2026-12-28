@@ -12,6 +12,7 @@ import org.bukkit.event.player.AsyncPlayerPreLoginEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import java.util.logging.Level
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Who gets in, and what happens between joining and authenticating. */
 class ConnectionListener(private val auth: PaperAuth) : Listener {
@@ -65,6 +66,12 @@ class ConnectionListener(private val auth: PaperAuth) : Listener {
                 auth.messages.send(player, "login.resumed")
             } else {
                 remind(player, registered)
+            }
+        }
+        // A tick later: the server puts them back on their saved vehicle after the join event.
+        if ("movement" in auth.settings.blockedActions) {
+            auth.tasks.runFor(auth.plugin, player, delay = 50.milliseconds) {
+                if (!auth.state.isAuthenticated(player.uniqueId)) player.leaveVehicle()
             }
         }
         auth.tasks.runFor(auth.plugin, player, delay = auth.settings.maxTime) {

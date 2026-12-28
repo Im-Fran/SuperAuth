@@ -31,6 +31,9 @@ class SuperAuthPaper : JavaPlugin() {
     private fun start() {
         val file = requireModule<FilesModule>().yaml(this, "config.yml", Settings.DEFAULTS)
         val settings = Settings(file)
+        if (settings.unknownActions.isNotEmpty()) {
+            logger.warning("Unknown blocked-actions ${settings.unknownActions}: blocking every action")
+        }
         val database = openDatabase(this, file, dataFolder)
         val service = AuthService(
             UserRepository(database),
@@ -46,7 +49,7 @@ class SuperAuthPaper : JavaPlugin() {
         server.pluginManager.registerEvents(connections, this)
         val commands = AuthCommands(auth).also { it.register() }
         server.pluginManager.registerEvents(
-            BlockListener(auth.state, commands::allows, settings.blockedActions, secret) { player ->
+            BlockListener(auth.state, commands::allows, settings.blockedActions, chatGuardLabels(settings.register, settings.login, settings.changePassword)) { player ->
                 auth.messages.send(player, "warning.password-in-chat")
             },
             this,

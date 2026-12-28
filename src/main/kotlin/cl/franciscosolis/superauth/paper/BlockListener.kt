@@ -32,7 +32,8 @@ import org.bukkit.event.player.PlayerDropItemEvent
 import org.bukkit.event.player.PlayerInteractAtEntityEvent
 import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.player.PlayerInteractEvent
-import org.bukkit.event.player.PlayerJoinEvent
+import org.bukkit.event.player.AsyncPlayerChatEvent
+import org.bukkit.event.player.PlayerPickupArrowEvent
 import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerPortalEvent
 import org.bukkit.event.player.PlayerSwapHandItemsEvent
@@ -56,24 +57,30 @@ class BlockListener(
     }
 
     @EventHandler(priority = LOWEST)
-    fun onJoin(event: PlayerJoinEvent) {
-        if ("movement" in blocked) event.player.leaveVehicle()
-    }
-
-    @EventHandler(priority = LOWEST)
     fun onCommand(event: PlayerCommandPreprocessEvent) {
         if (locked(event.player) && !allows(event.message)) event.isCancelled = true
     }
 
     @EventHandler(priority = LOWEST)
     fun onChat(event: AsyncChatEvent) {
-        // Even once authenticated: "login secret" would show the password to everyone.
-        if (looksLikeAuthCommand(PlainTextComponentSerializer.plainText().serialize(event.message()), authLabels)) {
+        if (typedCommand(PlainTextComponentSerializer.plainText().serialize(event.message()))) event.isCancelled = true
+        block("chat", event.player, event)
+    }
+
+    // Paper fires this one first, and only while something listens to it: without this handler, plugins
+    // that still use it would read what AsyncChatEvent is about to cancel. The cancellation carries over.
+    @Suppress("DEPRECATION")
+    @EventHandler(priority = LOWEST)
+    fun onLegacyChat(event: AsyncPlayerChatEvent) {
+        if (typedCommand(event.message)) {
             event.isCancelled = true
             warn(event.player)
         }
         block("chat", event.player, event)
     }
+
+    // Even once authenticated: "login secret" would show the password to everyone.
+    private fun typedCommand(message: String) = looksLikeAuthCommand(message, authLabels)
 
     @EventHandler(priority = LOWEST)
     fun onMove(event: PlayerMoveEvent) {
@@ -145,6 +152,9 @@ class BlockListener(
 
     @EventHandler(priority = LOWEST)
     fun onPickup(event: EntityPickupItemEvent) = block("item-pickup", event.entity, event)
+
+    @EventHandler(priority = LOWEST)
+    fun onPickupArrow(event: PlayerPickupArrowEvent) = block("item-pickup", event.player, event)
 
     @EventHandler(priority = LOWEST)
     fun onOpen(event: InventoryOpenEvent) = block("inventory", event.player, event)

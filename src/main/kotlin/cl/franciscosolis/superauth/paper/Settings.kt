@@ -13,6 +13,16 @@ data class CommandName(val name: String, val aliases: List<String>) {
     val all: List<String> get() = (aliases + name).map { it.lowercase(Locale.ROOT) }
 }
 
+/** The names typed in chat that mean a forgotten slash: not the aliases, "r u there" is just chat. */
+fun chatGuardLabels(vararg commands: CommandName): Set<String> = commands.map { it.name.lowercase(Locale.ROOT) }.toSet()
+
+/** The actions to block and the entries that name none. With any of those, everything is blocked. */
+fun parseBlockedActions(configured: List<String>): Pair<Set<String>, List<String>> {
+    val unknown = configured.filterNot { it.lowercase(Locale.ROOT) in Settings.BLOCKED_ACTIONS }
+    val actions = if (unknown.isEmpty()) configured.map { it.lowercase(Locale.ROOT) } else Settings.BLOCKED_ACTIONS
+    return actions.toSet() to unknown
+}
+
 /** `config.yml`, read once. */
 class Settings(config: YamlFile) {
 
@@ -32,7 +42,9 @@ class Settings(config: YamlFile) {
     val register = command(config, "register")
     val login = command(config, "login")
     val changePassword = command(config, "changepassword")
-    val blockedActions: Set<String> = config.getStringList("blocked-actions", BLOCKED_ACTIONS).toSet()
+    private val actions = parseBlockedActions(config.getStringList("blocked-actions", BLOCKED_ACTIONS))
+    val blockedActions: Set<String> = actions.first
+    val unknownActions: List<String> = actions.second
 
     private fun command(config: YamlFile, id: String) = CommandName(
         config.getString("commands.$id.name", id)!!,

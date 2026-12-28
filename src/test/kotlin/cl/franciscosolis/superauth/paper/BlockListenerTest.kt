@@ -1,6 +1,9 @@
 package cl.franciscosolis.superauth.paper
 
 import org.bukkit.Material
+import org.bukkit.entity.AbstractArrow
+import org.bukkit.event.player.AsyncPlayerChatEvent
+import org.bukkit.event.player.PlayerPickupArrowEvent
 import org.bukkit.damage.DamageSource
 import org.bukkit.damage.DamageType
 import org.bukkit.entity.EntityType
@@ -83,6 +86,17 @@ class BlockListenerTest {
         assertTrue(cancelled(VehicleDestroyEvent(boat, hit, player)))
         assertTrue(cancelled(HangingBreakByEntityEvent(frame, player, hit)))
         assertTrue(cancelled(PlayerEditBookEvent(player, 0, book, book, false)))
+    }
+
+    @Suppress("DEPRECATION") // Plugins still listen to the old chat event.
+    @Test
+    fun `cancels the old chat event and arrow pickups`() {
+        val chat = AsyncPlayerChatEvent(false, player, "hello", mutableSetOf())
+        val item = player.world.dropItem(player.location, ItemStack(Material.ARROW))
+        val arrow = player.world.spawnEntity(player.location, EntityType.ARROW) as AbstractArrow
+
+        assertTrue(cancelled(chat))
+        assertTrue(cancelled(PlayerPickupArrowEvent(player, item, arrow)))
     }
 
     @Test
