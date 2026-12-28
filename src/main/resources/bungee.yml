@@ -1,0 +1,6 @@
+name: SuperAuth
+version: '${version}'
+main: cl.franciscosolis.superauth.bungee.SuperAuthBungee
+description: Secure your users and server
+author: Im-Fran
+depends: [ SimpleCoreAPI ]

@@ -1,0 +1,13 @@
+name: SuperAuth
+version: '${version}'
+main: cl.franciscosolis.superauth.paper.SuperAuthPaper
+api-version: '26.3'
+description: Secure your users and server
+authors: [ Im-Fran ]
+
+dependencies:
+  server:
+    SimpleCoreAPI:
+      load: BEFORE
+      required: true
+      join-classpath: true

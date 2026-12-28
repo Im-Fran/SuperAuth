@@ -1,0 +1,9 @@
+{
+  "id": "superauth",
+  "name": "SuperAuth",
+  "version": "${version}",
+  "description": "Secure your users and server",
+  "authors": ["Im-Fran"],
+  "main": "cl.franciscosolis.superauth.velocity.SuperAuthVelocity",
+  "dependencies": [{ "id": "simplecoreapi", "optional": false }]
+}

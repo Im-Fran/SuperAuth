@@ -1,0 +1,41 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    kotlin("jvm") version "2.5.0"
+}
+
+group = "cl.franciscosolis"
+
+kotlin {
+    jvmToolchain(25)
+    compilerOptions.jvmTarget = JvmTarget.JVM_25
+}
+
+val simpleCoreApi = "0.3.0-SNAPSHOT"
+val paperApi = "26.3.build.278-stable"
+
+dependencies {
+    // compileOnly: SimpleCoreAPI is installed on the server and provides kotlin-stdlib.
+    compileOnly("cl.franciscosolis.dev:simplecoreapi-paper:$simpleCoreApi")
+    compileOnly("cl.franciscosolis.dev:simplecoreapi-velocity:$simpleCoreApi")
+    compileOnly("cl.franciscosolis.dev:simplecoreapi-bungee:$simpleCoreApi")
+    compileOnly("io.papermc.paper:paper-api:$paperApi")
+    compileOnly("com.velocitypowered:velocity-api:4.4.1")
+    compileOnly("net.md-5:bungeecord-api:26.1-R0.1-SNAPSHOT")
+
+    testImplementation(kotlin("test"))
+    testImplementation("cl.franciscosolis.dev:simplecoreapi-core:$simpleCoreApi")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly("org.xerial:sqlite-jdbc:3.55.0.0")
+}
+
+tasks.processResources {
+    val props = mapOf("version" to project.version)
+    inputs.properties(props)
+    filesMatching(listOf("paper-plugin.yml", "velocity-plugin.json", "bungee.yml")) { expand(props) }
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
