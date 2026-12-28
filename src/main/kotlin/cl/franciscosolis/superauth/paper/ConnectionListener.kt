@@ -1,0 +1,80 @@
+package cl.franciscosolis.superauth.paper
+
+import cl.franciscosolis.superauth.auth.JoinRefusal
+import cl.franciscosolis.superauth.auth.refuseJoin
+import org.bukkit.Bukkit
+import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.Listener
+import org.bukkit.event.player.AsyncPlayerPreLoginEvent
+import org.bukkit.event.player.PlayerJoinEvent
+import org.bukkit.event.player.PlayerQuitEvent
+import java.util.logging.Level
+
+/** Who gets in, and what happens between joining and authenticating. */
+class ConnectionListener(private val auth: PaperAuth) : Listener {
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    fun onPreLogin(event: AsyncPlayerPreLoginEvent) {
+        val refusal = runCatching {
+            val user = auth.service.find(event.name)
+            val name = refuseJoin(event.name, Bukkit.getOnlinePlayers().map { it.name }, user?.name)
+            when {
+                name == JoinRefusal.BAD_NAME -> "kick.bad-name"
+                name == JoinRefusal.ALREADY_ONLINE -> "kick.already-online"
+                name == JoinRefusal.WRONG_CASE -> "kick.wrong-case"
+                auth.settings.blockIpChanges && user?.lastIp != null && user.lastIp != event.address.hostAddress -> "kick.ip-changed"
+                else -> null
+            }
+        }.getOrElse {
+            auth.plugin.logger.log(Level.SEVERE, "Could not check ${event.name}", it)
+            "kick.unavailable"
+        } ?: return
+        event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, auth.messages.get(refusal))
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    fun onJoin(event: PlayerJoinEvent) = welcome(event.player, resume = true)
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    fun onQuit(event: PlayerQuitEvent) {
+        val player = event.player
+        if (auth.state.isAuthenticated(player.uniqueId)) {
+            val name = player.name
+            val ip = player.ip
+            auth.background { disconnect(name, ip) }
+        }
+        auth.state.forget(player.uniqueId)
+    }
+
+    /** Asks [player] to authenticate, or lets them straight in if [resume] and their session is open. */
+    fun welcome(player: Player, resume: Boolean) {
+        auth.state.forget(player.uniqueId)
+        val name = player.name
+        val ip = player.ip
+        auth.async(
+            player,
+            { (find(name) != null) to (resume && resume(name, ip)) },
+            failed = { player.kick(auth.messages.get("kick.unavailable", player)) },
+        ) { (registered, resumed) ->
+            if (resumed) {
+                auth.state.authenticate(player.uniqueId)
+                auth.messages.send(player, "login.resumed")
+            } else {
+                remind(player, registered)
+            }
+        }
+        auth.tasks.runFor(auth.plugin, player, delay = auth.settings.maxTime) {
+            if (!auth.state.isAuthenticated(player.uniqueId)) player.kick(auth.messages.get("kick.timeout", player))
+        }
+    }
+
+    // Stops by itself once they authenticate; the server drops it when they leave.
+    private fun remind(player: Player, registered: Boolean) {
+        if (auth.state.isAuthenticated(player.uniqueId)) return
+        val command = if (registered) auth.settings.login else auth.settings.register
+        auth.messages.send(player, if (registered) "login.usage" else "register.usage", mapOf("command" to command.name))
+        auth.tasks.runFor(auth.plugin, player, delay = auth.settings.reminder) { remind(player, registered) }
+    }
+}

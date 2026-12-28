@@ -1,0 +1,30 @@
+package cl.franciscosolis.superauth.paper
+
+import java.util.UUID
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class AuthStateTest {
+
+    private val state = AuthState()
+    private val id = UUID.randomUUID()
+
+    @Test
+    fun `allows one operation at a time`() {
+        assertTrue(state.begin(id))
+        assertFalse(state.begin(id))
+        state.end(id)
+        assertTrue(state.begin(id))
+    }
+
+    @Test
+    fun `forgets everything about a player`() {
+        state.authenticate(id)
+        state.begin(id)
+        state.forget(id)
+
+        assertFalse(state.isAuthenticated(id))
+        assertTrue(state.begin(id))
+    }
+}

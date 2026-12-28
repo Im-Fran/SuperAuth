@@ -1,0 +1,86 @@
+package cl.franciscosolis.superauth.paper
+
+import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.modules.translations.TranslationsModule
+import cl.franciscosolis.simplecoreapi.paper.modules.text.TextModule
+import cl.franciscosolis.simplecoreapi.paper.modules.translations.open
+import net.kyori.adventure.text.Component
+import org.bukkit.Bukkit
+import org.bukkit.command.CommandSender
+import org.bukkit.plugin.Plugin
+import java.util.Locale
+
+/** The texts of `lang/`, in the language of whoever reads them. */
+class Messages(plugin: Plugin, defaultLocale: Locale) {
+
+    private val text = requireModule<TextModule>()
+    private val translations = requireModule<TranslationsModule>().open(
+        plugin,
+        mapOf(Locale.ENGLISH to ENGLISH, Locale.forLanguageTag("es") to SPANISH),
+        defaultLocale,
+    )
+
+    /** For [viewer], or in the default language when it is not known yet. */
+    fun get(key: String, viewer: CommandSender = Bukkit.getConsoleSender(), values: Map<String, String> = emptyMap()): Component =
+        text.translate(translations, viewer, key, values)
+
+    fun send(viewer: CommandSender, key: String, values: Map<String, String> = emptyMap()) =
+        text.send(viewer, get(key, viewer, values))
+
+    private companion object {
+        val ENGLISH = mapOf(
+            "register.usage" to "<yellow>Register with /{command} \\<password> \\<password>",
+            "register.success" to "<green>Registered. Welcome!",
+            "login.usage" to "<yellow>Log in with /{command} \\<password>",
+            "login.success" to "<green>Logged in.",
+            "login.resumed" to "<green>Your session is still open.",
+            "change.usage" to "<yellow>Use /{command} \\<current> \\<new>",
+            "change.success" to "<green>Password changed.",
+            "error.wrong-password" to "<red>Wrong password.",
+            "error.not-registered" to "<red>You are not registered yet.",
+            "error.already-registered" to "<red>You are already registered.",
+            "error.mismatch" to "<red>The passwords do not match.",
+            "error.length" to "<red>The password needs {min} to {max} characters.",
+            "error.locked" to "<red>Too many attempts. Try again in {minutes} min.",
+            "error.busy" to "<gray>Wait a moment...",
+            "error.already-authenticated" to "<red>You are already logged in.",
+            "error.not-authenticated" to "<red>Log in first.",
+            "error.players-only" to "<red>Only players can use this command.",
+            "error.failed" to "<red>Something went wrong. Try again later.",
+            "warning.password-in-chat" to "<red>Not sent: that looked like a password. Commands start with /",
+            "kick.bad-name" to "<red>Use 3 to 16 letters, numbers or _ in your name.",
+            "kick.already-online" to "<red>That name is already connected.",
+            "kick.wrong-case" to "<red>Your name is registered with different capital letters.",
+            "kick.ip-changed" to "<red>This account cannot be used from your IP.",
+            "kick.timeout" to "<red>You took too long to log in.",
+            "kick.unavailable" to "<red>Authentication is unavailable. Try again later.",
+        )
+        val SPANISH = mapOf(
+            "register.usage" to "<yellow>Regístrate con /{command} \\<clave> \\<clave>",
+            "register.success" to "<green>Cuenta creada. ¡Te damos la bienvenida!",
+            "login.usage" to "<yellow>Identifícate con /{command} \\<clave>",
+            "login.success" to "<green>Sesión iniciada.",
+            "login.resumed" to "<green>Tu sesión sigue abierta.",
+            "change.usage" to "<yellow>Usa /{command} \\<actual> \\<nueva>",
+            "change.success" to "<green>Clave cambiada.",
+            "error.wrong-password" to "<red>Clave incorrecta.",
+            "error.not-registered" to "<red>Todavía no te has registrado.",
+            "error.already-registered" to "<red>Ya tienes una cuenta.",
+            "error.mismatch" to "<red>Las claves no coinciden.",
+            "error.length" to "<red>La clave debe tener entre {min} y {max} caracteres.",
+            "error.locked" to "<red>Demasiados intentos. Prueba de nuevo en {minutes} min.",
+            "error.busy" to "<gray>Espera un momento...",
+            "error.already-authenticated" to "<red>Ya iniciaste sesión.",
+            "error.not-authenticated" to "<red>Primero inicia sesión.",
+            "error.players-only" to "<red>Este comando es solo para jugadores.",
+            "error.failed" to "<red>Algo falló. Inténtalo más tarde.",
+            "warning.password-in-chat" to "<red>No se envió: parecía una clave. Los comandos empiezan con /",
+            "kick.bad-name" to "<red>Tu nombre debe tener de 3 a 16 letras, números o _.",
+            "kick.already-online" to "<red>Ese nombre ya está conectado.",
+            "kick.wrong-case" to "<red>Tu nombre está registrado con otras mayúsculas.",
+            "kick.ip-changed" to "<red>Esta cuenta no se puede usar desde tu IP.",
+            "kick.timeout" to "<red>Tardaste demasiado en identificarte.",
+            "kick.unavailable" to "<red>La autenticación no está disponible. Inténtalo más tarde.",
+        )
+    }
+}

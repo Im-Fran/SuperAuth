@@ -3,23 +3,40 @@ package cl.franciscosolis.superauth.paper
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.paper.modules.files.yaml
+import cl.franciscosolis.superauth.auth.AttemptLimiter
+import cl.franciscosolis.superauth.auth.AuthService
+import cl.franciscosolis.superauth.auth.SessionStore
 import cl.franciscosolis.superauth.auth.UserRepository
-import cl.franciscosolis.superauth.auth.databaseDefaults
 import cl.franciscosolis.superauth.auth.openDatabase
 import org.bukkit.plugin.java.JavaPlugin
+import java.util.logging.Level
 
 /** Backend side: authentication, captcha and user management. */
 class SuperAuthPaper : JavaPlugin() {
 
-    lateinit var users: UserRepository
-        private set
-
     override fun onEnable() {
-        val config = requireModule<FilesModule>().yaml(this, "config.yml", databaseDefaults("sqlite"))
-        // Failing here would leave an offline server running without authentication.
-        runCatching { users = UserRepository(openDatabase(this, config, dataFolder)) }.onFailure {
-            logger.severe("Could not open the database, shutting the server down: ${it.message}")
+        // Any failure here would leave an offline server running without authentication.
+        runCatching(::start).onFailure {
+            logger.log(Level.SEVERE, "SuperAuth could not start, shutting the server down", it)
             server.shutdown()
         }
+    }
+
+    private fun start() {
+        val file = requireModule<FilesModule>().yaml(this, "config.yml", Settings.DEFAULTS)
+        val settings = Settings(file)
+        val database = openDatabase(this, file, dataFolder)
+        val service = AuthService(
+            UserRepository(database),
+            AttemptLimiter(database, settings.limits),
+            SessionStore(database, settings.session),
+            settings.passwordLength,
+        )
+        val auth = PaperAuth(this, service, AuthState(), settings, Messages(this, settings.language), database)
+        val connections = ConnectionListener(auth)
+        server.pluginManager.registerEvents(connections, this)
+        AuthCommands(auth).register()
+        // Enabled with players inside, after a reload: none of them is authenticated.
+        server.onlinePlayers.forEach { connections.welcome(it, resume = false) }
     }
 }
