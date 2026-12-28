@@ -29,9 +29,9 @@ class AuthStorageTest {
         database.use {
             val users = UserRepository(it)
             users.save(User("Fran", "hash", AuthMethod.GUI))
-            users.save(User("FRAN", "other", AuthMethod.DIALOG, premium = true))
+            users.save(User("FRAN", "other", AuthMethod.DIALOG, premium = true, lastIp = "203.0.113.7"))
 
-            assertEquals(User("FRAN", "other", AuthMethod.DIALOG, premium = true), users.find("fran"))
+            assertEquals(User("FRAN", "other", AuthMethod.DIALOG, premium = true, lastIp = "203.0.113.7"), users.find("fran"))
             assertTrue(users.delete("fRaN"))
             assertNull(users.find("Fran"))
         }
