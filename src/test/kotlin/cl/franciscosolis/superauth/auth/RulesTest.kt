@@ -42,18 +42,26 @@ class RulesTest {
 
 class PasswordInChatTest {
 
-    private fun typed(message: String) = looksLikeTypedPassword(
+    private fun typed(message: String, minLength: Int = 8) = looksLikeTypedPassword(
         message,
         login = setOf("login", "l"),
         register = setOf("register", "reg", "r"),
-        other = setOf("changepassword"),
-        minLength = 8,
+        other = setOf("changepassword", "c"),
+        minLength = minLength,
     )
 
     @Test
     fun `spots a command or alias typed without the slash`() {
         listOf("Login secret123", "register a a", "reg secret123 secret123", "changepassword a b",
             "l secret123", "r secret123 secret123").forEach { kotlin.test.assertTrue(typed(it), it) }
+    }
+
+    @Test
+    fun `covers a one letter alias of changepassword and passwords older than the minimum`() {
+        kotlin.test.assertTrue(typed("c oldsecret newsecret"))
+        kotlin.test.assertTrue(typed("l secret", minLength = 12))
+        kotlin.test.assertTrue(typed("l abcd", minLength = 4))
+        kotlin.test.assertFalse(typed("c ya later"))
     }
 
     @Test

@@ -7,6 +7,7 @@ enum class JoinRefusal { BAD_NAME, ALREADY_ONLINE, WRONG_CASE }
 
 private val NAME = Regex("[A-Za-z0-9_]{3,16}")
 private const val NAMESPACE = "superauth:"
+private const val SHORTEST_GUESS = 6
 private val WHITESPACE = Regex("\\s+")
 
 /** Why a connection as [name] must not get in, or `null` if it may. */
@@ -39,11 +40,11 @@ fun looksLikeTypedPassword(
     if (words.size < 2) return false
     val label = words[0].lowercase(Locale.ROOT)
     if (label.length > 1) return label in login || label in register || label in other
-    return when (label) {
-        in login -> words.size == 2 && words[1].length >= minLength
-        in register -> words.size == 3 && words[1] == words[2]
-        else -> false
-    }
+    // Not just the current minimum: an account may be older than a raise of it.
+    val shortest = minOf(minLength, SHORTEST_GUESS)
+    return label in login && words.size == 2 && words[1].length >= shortest ||
+        label in register && words.size == 3 && words[1] == words[2] ||
+        label in other && words.size == 3 && words[2].length >= shortest
 }
 
 /**
