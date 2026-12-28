@@ -11,6 +11,6 @@ Paper 26.3 con `online-mode=false` y dos clientes. El 2026-12-28 se ejecutó par
 | 5 | Segundo cliente con el mismo nombre, y con otras mayúsculas | Rechazado; el primero sigue dentro | Pasa (bot) |
 | 6 | Sin identificarse: caminar, romper, soltar, abrir inventario, `/spawn` | Nada funciona; se puede mirar y caer | Parcial: comandos bloqueados y no se mueve en vagoneta |
 | 7 | Escribir `login clave` en el chat | No se envía y avisa | Pasa (bot), antes del último ajuste de alias |
-| 8 | `/bukkit:reload confirm` con un jugador dentro | Queda sin identificar | Pasa (bot), con `/bukkit:reload confirm` |
+| 8 | `/bukkit:reload confirm` con un jugador dentro | Queda sin identificar | Pasa (bot) |
 | 9 | Revisar `logs/latest.log` | Ninguna clave | Pasa (bot) |
 | 10 | Base de datos inaccesible al arrancar | El servidor se apaga | Pasa con MySQL inaccesible |
