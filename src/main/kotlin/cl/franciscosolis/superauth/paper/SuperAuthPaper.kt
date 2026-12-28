@@ -46,9 +46,11 @@ class SuperAuthPaper : JavaPlugin() {
         // Before the commands exist, so that no password is ever logged.
         val secret = listOf(settings.register, settings.login, settings.changePassword).flatMap { it.all }.toSet()
         logFilter = LogFilter(secret).also { it.install() }
-        val connections = ConnectionListener(auth)
+        val pinMenu = PinMenu(auth)
+        server.pluginManager.registerEvents(pinMenu, this)
+        val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth))
         server.pluginManager.registerEvents(connections, this)
-        val commands = AuthCommands(auth).also { it.register() }
+        val commands = AuthCommands(auth, pinMenu).also { it.register() }
         server.pluginManager.registerEvents(
             BlockListener(auth.state, commands::allows, settings.blockedActions, { message ->
                 looksLikeTypedPassword(
@@ -58,7 +60,7 @@ class SuperAuthPaper : JavaPlugin() {
                     other = settings.changePassword.all.toSet(),
                     minLength = settings.passwordLength.first,
                 )
-            }) { player -> auth.messages.send(player, "warning.password-in-chat") },
+            }, pinMenu::owns) { player -> auth.messages.send(player, "warning.password-in-chat") },
             this,
         )
         // Enabled with players inside, after a reload: none of them is authenticated.

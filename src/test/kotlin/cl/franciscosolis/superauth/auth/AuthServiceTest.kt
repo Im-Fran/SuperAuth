@@ -135,4 +135,22 @@ class AuthServiceTest {
 
         assertIs<AuthResult.Locked>(auth.login("Fran", "password1", "new"))
     }
+
+    @Test
+    fun `keeps the method the account was registered with`() {
+        auth.register("Fran", "password1", "password1", "a", AuthMethod.DIALOG)
+
+        assertEquals(AuthMethod.DIALOG, users.find("Fran")!!.method)
+    }
+
+    @Test
+    fun `a pin is four digits, also when changing it`() {
+        listOf("123", "12345", "12a4", "١٢٣٤").forEach {
+            assertEquals(AuthResult.NotAPin, auth.register("Fran", it, it, "a", AuthMethod.GUI), it)
+        }
+        assertEquals(AuthResult.Success, auth.register("Fran", "0042", "0042", "a", AuthMethod.GUI))
+        assertEquals(AuthResult.NotAPin, auth.changePassword("Fran", "0042", "password1", "a"))
+        assertEquals(AuthResult.Success, auth.changePassword("Fran", "0042", "1111", "a"))
+        assertEquals(AuthResult.Success, auth.login("Fran", "1111", "a"))
+    }
 }

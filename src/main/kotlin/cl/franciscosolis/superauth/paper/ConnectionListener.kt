@@ -1,5 +1,6 @@
 package cl.franciscosolis.superauth.paper
 
+import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.auth.JoinRefusal
 import cl.franciscosolis.superauth.auth.mayResume
 import cl.franciscosolis.superauth.auth.refuseJoin
@@ -15,7 +16,11 @@ import java.util.logging.Level
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Who gets in, and what happens between joining and authenticating. */
-class ConnectionListener(private val auth: PaperAuth) : Listener {
+class ConnectionListener(
+    private val auth: PaperAuth,
+    private val pinMenu: PinMenu,
+    private val dialog: DialogPrompt,
+) : Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onPreLogin(event: AsyncPlayerPreLoginEvent) {
@@ -58,14 +63,21 @@ class ConnectionListener(private val auth: PaperAuth) : Listener {
         val resumable = resume && mayResume(player.address!!.address, player.isOp)
         auth.async(
             player,
-            { (find(name) != null) to (resumable && resume(name, ip)) },
+            {
+                val method = find(name)?.method
+                Triple(method != null, method ?: auth.settings.method, resumable && resume(name, ip))
+            },
             failed = { player.kick(auth.messages.get("kick.unavailable", player)) },
-        ) { (registered, resumed) ->
+        ) { (registered, method, resumed) ->
             if (resumed) {
                 auth.state.authenticate(player.uniqueId)
                 auth.messages.send(player, "login.resumed")
             } else {
-                remind(player, registered)
+                when (method) {
+                    AuthMethod.GUI -> pinMenu.open(player, registered)
+                    AuthMethod.DIALOG -> dialog.open(player, registered)
+                    AuthMethod.COMMANDS -> remind(player, registered)
+                }
             }
         }
         // A tick later: the server puts them back on their saved vehicle after the join event.

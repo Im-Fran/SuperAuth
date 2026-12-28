@@ -2,6 +2,7 @@ package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
+import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.auth.AuthResult
 import cl.franciscosolis.superauth.auth.AuthService
 import cl.franciscosolis.superauth.auth.isAllowedCommand
@@ -9,14 +10,12 @@ import org.bukkit.Bukkit
 import org.bukkit.command.Command
 import org.bukkit.entity.Player
 import java.util.Locale
-import kotlin.math.ceil
-import kotlin.time.DurationUnit
 
-/** `/register`, `/login` and `/changepassword`. */
-class AuthCommands(private val auth: PaperAuth) {
+/** `/register`, `/login`, `/changepassword` and `/pin`. */
+class AuthCommands(private val auth: PaperAuth, private val pinMenu: PinMenu) {
 
     private val ours = mutableSetOf<Command>()
-    private val preAuth = auth.settings.register.all + auth.settings.login.all
+    private val preAuth = auth.settings.register.all + auth.settings.login.all + auth.settings.pin.all
 
     /**
      * Whether an unauthenticated player may run the command line [message]. A name that another plugin
@@ -39,6 +38,17 @@ class AuthCommands(private val auth: PaperAuth) {
             val name = player.name
             val ip = player.ip
             submit(player, "login.success") { login(name, args[0], ip) }
+        }
+        command(settings.pin, arguments = 0, usage = "pin.usage", authenticated = false) { player, _ ->
+            val name = player.name
+            auth.async(player, { java.util.Optional.ofNullable(find(name)) }, failed = { auth.messages.send(player, "error.failed") }) {
+                val user = it.orElse(null)
+                when {
+                    auth.state.isAuthenticated(player.uniqueId) -> Unit
+                    user != null && user.method != AuthMethod.GUI -> auth.messages.send(player, "error.not-pin")
+                    else -> pinMenu.open(player, registered = user != null)
+                }
+            }
         }
         command(settings.changePassword, arguments = 2, usage = "change.usage", authenticated = true) { player, args ->
             val name = player.name
@@ -68,38 +78,6 @@ class AuthCommands(private val auth: PaperAuth) {
         }
     }
 
-    private fun submit(player: Player, success: String, work: AuthService.() -> AuthResult) {
-        val id = player.uniqueId
-        if (!auth.state.begin(id)) return auth.messages.send(player, "error.busy")
-        auth.async(
-            player,
-            work,
-            failed = { auth.messages.send(player, "error.failed") },
-            finished = { auth.state.end(id) },
-        ) { result -> answer(player, success, result) }
-    }
-
-    private fun answer(player: Player, success: String, result: AuthResult) {
-        val length = auth.settings.passwordLength
-        when (result) {
-            AuthResult.Success -> {
-                auth.state.authenticate(player.uniqueId)
-                auth.messages.send(player, success)
-            }
-            AuthResult.WrongPassword -> auth.messages.send(player, "error.wrong-password")
-            AuthResult.NotRegistered -> auth.messages.send(player, "error.not-registered")
-            AuthResult.AlreadyRegistered -> auth.messages.send(player, "error.already-registered")
-            AuthResult.Mismatch -> auth.messages.send(player, "error.mismatch")
-            AuthResult.BadLength -> auth.messages.send(
-                player,
-                "error.length",
-                mapOf("min" to length.first.toString(), "max" to length.last.toString()),
-            )
-            is AuthResult.Locked -> auth.messages.send(
-                player,
-                "error.locked",
-                mapOf("minutes" to ceil(result.remaining.toDouble(DurationUnit.MINUTES)).toInt().toString()),
-            )
-        }
-    }
+    private fun submit(player: Player, success: String, work: AuthService.() -> AuthResult) =
+        auth.submit(player, success, work) { key, values -> auth.messages.send(player, key, values) }
 }

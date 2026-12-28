@@ -42,9 +42,10 @@ fun looksLikeTypedPassword(
     if (label.length > 1) return label in login || label in register || label in other
     // Not just the current minimum: an account may be older than a raise of it.
     val shortest = minOf(minLength, SHORTEST_GUESS)
-    return label in login && words.size == 2 && words[1].length >= shortest ||
+    fun secret(word: String) = word.length >= shortest || isPin(word)
+    return label in login && words.size == 2 && secret(words[1]) ||
         label in register && words.size == 3 && words[1] == words[2] ||
-        label in other && words.size == 3 && words[2].length >= shortest
+        label in other && words.size == 3 && secret(words[2])
 }
 
 /**

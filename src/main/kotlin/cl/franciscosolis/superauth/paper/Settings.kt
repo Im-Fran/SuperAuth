@@ -1,6 +1,7 @@
 package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
+import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.auth.Limits
 import cl.franciscosolis.superauth.auth.databaseDefaults
 import java.util.Locale
@@ -20,6 +21,10 @@ fun parseBlockedActions(configured: List<String>): Pair<Set<String>, List<String
     return actions.toSet() to unknown
 }
 
+/** The method named [configured], or the dialog if it names none. */
+fun parseMethod(configured: String): AuthMethod =
+    AuthMethod.entries.find { it.name.equals(configured, ignoreCase = true) } ?: AuthMethod.DIALOG
+
 /** `config.yml`, read once. */
 class Settings(config: YamlFile) {
 
@@ -36,9 +41,12 @@ class Settings(config: YamlFile) {
     val maxTime: Duration = config.getInt("auth.max-seconds", 60).seconds
     val reminder: Duration = config.getInt("auth.reminder-seconds", 3).coerceAtLeast(1).seconds
     val blockIpChanges: Boolean = config.getBoolean("ip.block-changes", false)
+    /** The method of new accounts. An account keeps the one it was registered with. */
+    val method: AuthMethod = parseMethod(config.getString("auth.method", "dialog")!!)
     val register = command(config, "register")
     val login = command(config, "login")
     val changePassword = command(config, "changepassword")
+    val pin = command(config, "pin")
     private val actions = parseBlockedActions(config.getStringList("blocked-actions", BLOCKED_ACTIONS))
     val blockedActions: Set<String> = actions.first
     val unknownActions: List<String> = actions.second
@@ -63,6 +71,7 @@ class Settings(config: YamlFile) {
             "attempts.account-lock-minutes" to 60,
             "session.enabled" to true,
             "session.seconds" to 300,
+            "auth.method" to "dialog",
             "auth.max-seconds" to 60,
             "auth.reminder-seconds" to 3,
             "ip.block-changes" to false,
@@ -72,6 +81,8 @@ class Settings(config: YamlFile) {
             "commands.login.aliases" to listOf("l"),
             "commands.changepassword.name" to "changepassword",
             "commands.changepassword.aliases" to emptyList<String>(),
+            "commands.pin.name" to "pin",
+            "commands.pin.aliases" to listOf("auth"),
             "blocked-actions" to BLOCKED_ACTIONS,
         )
     }

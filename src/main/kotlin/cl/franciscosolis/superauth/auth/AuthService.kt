@@ -9,8 +9,13 @@ sealed interface AuthResult {
     data object AlreadyRegistered : AuthResult
     data object Mismatch : AuthResult
     data object BadLength : AuthResult
+    data object NotAPin : AuthResult
     data class Locked(val remaining: Duration) : AuthResult
 }
+
+const val PIN_LENGTH = 4
+
+fun isPin(text: String): Boolean = text.length == PIN_LENGTH && text.all { it in '0'..'9' }
 
 /** What a player can do with their account. Every call blocks. */
 class AuthService(
@@ -22,11 +27,17 @@ class AuthService(
 
     fun find(name: String): User? = users.find(name)
 
-    fun register(name: String, password: String, confirmation: String, ip: String): AuthResult {
+    fun register(
+        name: String,
+        password: String,
+        confirmation: String,
+        ip: String,
+        method: AuthMethod = AuthMethod.COMMANDS,
+    ): AuthResult {
         if (users.find(name) != null) return AuthResult.AlreadyRegistered
         if (password != confirmation) return AuthResult.Mismatch
-        if (password.length !in passwordLength) return AuthResult.BadLength
-        val user = User(name, PasswordHasher.hash(password), AuthMethod.COMMANDS, lastIp = ip)
+        reject(method, password)?.let { return it }
+        val user = User(name, PasswordHasher.hash(password), method, lastIp = ip)
         if (!users.create(user)) return AuthResult.AlreadyRegistered
         sessions.open(name, ip)
         return AuthResult.Success
@@ -48,7 +59,7 @@ class AuthService(
     fun changePassword(name: String, current: String, new: String, ip: String): AuthResult {
         val user = users.find(name) ?: return AuthResult.NotRegistered
         check(user, current, ip)?.let { return it }
-        if (new.length !in passwordLength) return AuthResult.BadLength
+        reject(user.method, new)?.let { return it }
         if (!users.updatePassword(name, user.passwordHash, PasswordHasher.hash(new))) return AuthResult.WrongPassword
         sessions.close(name)
         return AuthResult.Success
@@ -59,6 +70,13 @@ class AuthService(
 
     /** Renews the session of a player who leaves while authenticated, unless it was ended meanwhile. */
     fun disconnect(name: String, ip: String) = sessions.renew(name, ip)
+
+    /** Why [secret] cannot be the password of an account that uses [method], or `null`. */
+    private fun reject(method: AuthMethod, secret: String): AuthResult? = when {
+        method == AuthMethod.GUI -> AuthResult.NotAPin.takeUnless { isPin(secret) }
+        secret.length !in passwordLength -> AuthResult.BadLength
+        else -> null
+    }
 
     /** `null` if [password] is right and [ip] may try it. */
     private fun check(user: User, password: String, ip: String): AuthResult? {

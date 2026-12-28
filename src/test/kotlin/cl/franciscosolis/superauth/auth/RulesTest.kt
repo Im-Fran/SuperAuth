@@ -65,6 +65,13 @@ class PasswordInChatTest {
     }
 
     @Test
+    fun `spots a pin after a one letter alias`() {
+        kotlin.test.assertTrue(typed("l 0042"))
+        kotlin.test.assertTrue(typed("c 0042 1111"))
+        kotlin.test.assertFalse(typed("l 42"))
+    }
+
+    @Test
     fun `leaves ordinary chat alone`() {
         listOf("login", "how do I login here", "r u there", "r we going", "l mao", "l that was close")
             .forEach { kotlin.test.assertFalse(typed(it), it) }

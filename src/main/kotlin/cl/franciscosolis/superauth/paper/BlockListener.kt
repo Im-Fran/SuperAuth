@@ -36,6 +36,7 @@ import org.bukkit.event.player.PlayerPickupArrowEvent
 import org.bukkit.event.player.PlayerMoveEvent
 import org.bukkit.event.player.PlayerPortalEvent
 import org.bukkit.event.player.PlayerSwapHandItemsEvent
+import org.bukkit.inventory.Inventory
 
 /**
  * Keeps unauthenticated players from doing anything. [blocked] are the `blocked-actions` of the
@@ -46,6 +47,7 @@ class BlockListener(
     private val allows: (String) -> Boolean,
     private val blocked: Set<String>,
     private val isTypedPassword: (String) -> Boolean,
+    private val isOwnInventory: (Inventory) -> Boolean = { false },
     private val warn: (Player) -> Unit,
 ) : Listener {
 
@@ -155,7 +157,10 @@ class BlockListener(
     fun onPickupArrow(event: PlayerPickupArrowEvent) = block("item-pickup", event.player, event)
 
     @EventHandler(priority = LOWEST)
-    fun onOpen(event: InventoryOpenEvent) = block("inventory", event.player, event)
+    fun onOpen(event: InventoryOpenEvent) {
+        // The PIN pad has to open for them.
+        if (!isOwnInventory(event.inventory)) block("inventory", event.player, event)
+    }
 
     @EventHandler(priority = LOWEST)
     fun onClick(event: InventoryClickEvent) = block("inventory", event.whoClicked, event)

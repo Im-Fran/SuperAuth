@@ -37,13 +37,15 @@ class BlockListenerTest {
     private lateinit var server: ServerMock
     private lateinit var player: PlayerMock
     private val state = AuthState()
+    private lateinit var own: org.bukkit.inventory.Inventory
 
     @BeforeTest
     fun setUp() {
         server = MockBukkit.mock()
-        val listener = BlockListener(state, { it.startsWith("/login") }, Settings.BLOCKED_ACTIONS.toSet(), { false }) {}
+        val listener = BlockListener(state, { it.startsWith("/login") }, Settings.BLOCKED_ACTIONS.toSet(), { false }, { it === own }) {}
         server.pluginManager.registerEvents(listener, MockBukkit.createMockPlugin())
         player = server.addPlayer()
+        own = server.createInventory(null, 9)
     }
 
     @AfterTest
@@ -64,6 +66,19 @@ class BlockListenerTest {
         assertTrue(cancelled(dropped()))
         assertTrue(cancelled(command("/spawn")))
         assertFalse(cancelled(command("/login x")))
+    }
+
+    @Test
+    fun `lets only its own inventory open for an unauthenticated player`() {
+        fun opening(inventory: org.bukkit.inventory.Inventory): org.bukkit.event.inventory.InventoryOpenEvent {
+            state.authenticate(player.uniqueId)
+            val view = player.openInventory(inventory)!!
+            state.forget(player.uniqueId)
+            return org.bukkit.event.inventory.InventoryOpenEvent(view)
+        }
+
+        assertTrue(cancelled(opening(server.createInventory(null, 9))))
+        assertFalse(cancelled(opening(own)))
     }
 
     @Test

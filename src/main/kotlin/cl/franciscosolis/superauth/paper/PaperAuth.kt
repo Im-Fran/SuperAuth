@@ -3,10 +3,13 @@ package cl.franciscosolis.superauth.paper
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.database.Database
 import cl.franciscosolis.simplecoreapi.paper.modules.tasks.TasksModule
+import cl.franciscosolis.superauth.auth.AuthResult
 import cl.franciscosolis.superauth.auth.AuthService
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import java.util.logging.Level
+import kotlin.math.ceil
+import kotlin.time.DurationUnit
 
 /** What the listeners and commands share. */
 class PaperAuth(
@@ -34,6 +37,41 @@ class PaperAuth(
                 } else {
                     then(result)
                 }
+            }
+        }
+    }
+
+    /**
+     * Checks a password of [player]: authenticates them on success, or hands [failed] the message
+     * that says why not. One at a time per player.
+     */
+    fun submit(
+        player: Player,
+        success: String,
+        work: AuthService.() -> AuthResult,
+        succeeded: () -> Unit = {},
+        failed: (key: String, values: Map<String, String>) -> Unit,
+    ) {
+        val id = player.uniqueId
+        if (!state.begin(id)) return failed("error.busy", emptyMap())
+        async(player, work, failed = { failed("error.failed", emptyMap()) }, finished = { state.end(id) }) { result ->
+            val length = settings.passwordLength
+            when (result) {
+                AuthResult.Success -> {
+                    state.authenticate(id)
+                    messages.send(player, success)
+                    succeeded()
+                }
+                AuthResult.WrongPassword -> failed("error.wrong-password", emptyMap())
+                AuthResult.NotRegistered -> failed("error.not-registered", emptyMap())
+                AuthResult.AlreadyRegistered -> failed("error.already-registered", emptyMap())
+                AuthResult.Mismatch -> failed("error.mismatch", emptyMap())
+                AuthResult.NotAPin -> failed("error.pin", emptyMap())
+                AuthResult.BadLength -> failed("error.length", mapOf("min" to "${length.first}", "max" to "${length.last}"))
+                is AuthResult.Locked -> failed(
+                    "error.locked",
+                    mapOf("minutes" to ceil(result.remaining.toDouble(DurationUnit.MINUTES)).toInt().toString()),
+                )
             }
         }
     }

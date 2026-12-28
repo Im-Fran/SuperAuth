@@ -1,0 +1,110 @@
+package cl.franciscosolis.superauth.paper
+
+import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.paper.modules.menu.Menu
+import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuModule
+import cl.franciscosolis.superauth.auth.AuthMethod
+import cl.franciscosolis.superauth.auth.PIN_LENGTH
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.TextDecoration
+import org.bukkit.Material
+import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import org.bukkit.event.inventory.InventoryCloseEvent
+import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.ItemStack
+
+/** The PIN pad: a chest that comes back when closed, until its player is authenticated. */
+class PinMenu(private val auth: PaperAuth) : Listener {
+
+    private val menus = requireModule<MenuModule>()
+
+    fun owns(inventory: Inventory): Boolean = (inventory.getHolder(false) as? Menu)?.plugin === auth.plugin
+
+    fun open(player: Player, registered: Boolean) {
+        val menu = menus.create(auth.plugin, auth.messages.get("pin.title", player), rows = 6)
+        val entry = PinEntry(confirm = !registered)
+
+        fun status(error: Component? = null) {
+            val prompt = when {
+                registered -> "pin.enter"
+                entry.confirming -> "pin.repeat"
+                else -> "pin.choose"
+            }
+            val dots = "●".repeat(entry.typed) + "○".repeat(PIN_LENGTH - entry.typed)
+            val lore = listOfNotNull(auth.messages.get("pin.typed", player, mapOf("dots" to dots)), error)
+            menu.set(STATUS, item(Material.BOOK, auth.messages.get(prompt, player), lore))
+        }
+
+        DIGITS.forEachIndexed { digit, slot ->
+            val key = item(Material.PAPER, Component.text(digit), amount = digit.coerceAtLeast(1))
+            menu.set(slot, key) {
+                entry.press(digit)
+                status()
+            }
+        }
+        val delete = item(Material.BARRIER, auth.messages.get("pin.delete", player), listOf(auth.messages.get("pin.delete-hint", player)))
+        menu.set(DELETE, delete) { click ->
+            if (click.type.isRightClick) entry.clear() else entry.erase()
+            status()
+        }
+        menu.set(CONFIRM, item(Material.LIME_DYE, auth.messages.get("pin.confirm", player))) {
+            val typed = entry.submit()
+            status()
+            if (typed != null) check(player, menu, registered, typed) { status(it) }
+        }
+        menu.set(DISCONNECT, item(Material.OAK_DOOR, auth.messages.get("button.disconnect", player))) {
+            auth.tasks.runFor(auth.plugin, player) { player.kick(auth.messages.get("kick.disconnected", player)) }
+        }
+        status()
+        menu.open(player)
+    }
+
+    private fun check(player: Player, menu: Menu, registered: Boolean, typed: Pair<String, String>, failed: (Component) -> Unit) {
+        val name = player.name
+        val ip = player.ip
+        val (pin, confirmation) = typed
+        auth.submit(
+            player,
+            if (registered) "login.success" else "register.success",
+            { if (registered) login(name, pin, ip) else register(name, pin, confirmation, ip, AuthMethod.GUI) },
+            succeeded = { menu.close(player) },
+        ) { key, values ->
+            // Registered or removed meanwhile: this pad asks the wrong question now.
+            when (key) {
+                "error.already-registered" -> open(player, registered = true)
+                "error.not-registered" -> open(player, registered = false)
+                else -> failed(auth.messages.get(PIN_TEXTS[key] ?: key, player, values))
+            }
+        }
+    }
+
+    @EventHandler
+    fun onClose(event: InventoryCloseEvent) {
+        val player = event.player as? Player ?: return
+        val menu = event.inventory.getHolder(false) as? Menu ?: return
+        if (menu.plugin !== auth.plugin || event.reason == InventoryCloseEvent.Reason.OPEN_NEW) return
+        // Opens on the next tick, and only if they are still here.
+        if (!auth.state.isAuthenticated(player.uniqueId)) menu.open(player)
+    }
+
+    private fun item(material: Material, name: Component, lore: List<Component> = emptyList(), amount: Int = 1) =
+        ItemStack(material, amount).apply {
+            itemMeta = itemMeta.also { meta ->
+                meta.displayName(name.decoration(TextDecoration.ITALIC, false))
+                meta.lore(lore.map { it.decoration(TextDecoration.ITALIC, false) })
+            }
+        }
+
+    private companion object {
+        const val STATUS = 4
+        const val DELETE = 39
+        const val CONFIRM = 41
+        const val DISCONNECT = 53
+
+        /** The slot of each digit, from 0: laid out as a phone keypad. */
+        val DIGITS = listOf(40, 12, 13, 14, 21, 22, 23, 30, 31, 32)
+        val PIN_TEXTS = mapOf("error.wrong-password" to "pin.wrong", "error.mismatch" to "pin.mismatch")
+    }
+}
