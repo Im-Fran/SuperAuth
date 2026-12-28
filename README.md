@@ -2,7 +2,19 @@
 
 Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
 
-**Estado: fase 1 de 7.** En Paper hay registro y login por comando, y nada se puede hacer antes. Velocity y BungeeCord solo abren la base de datos. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([pruebas](docs/pruebas-fase-1.md)).
+**Estado: fases 1 y 2 de 7.** En Paper hay registro y login con diálogo nativo, PIN en inventario o comandos, y nada se puede hacer antes. Velocity y BungeeCord solo abren la base de datos. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md)).
+
+## Métodos
+
+`auth.method` elige cómo se crean las cuentas nuevas. Cada cuenta sigue usando el método con el que se creó.
+
+| Valor | Qué ve el jugador |
+|---|---|
+| `dialog` (por defecto) | Un diálogo nativo que no se cierra con Escape |
+| `gui` | Un teclado de inventario para un PIN de 4 dígitos |
+| `commands` | Un recordatorio en el chat |
+
+`/register` sigue funcionando para quien no tenga un diálogo delante, y crea una cuenta de tipo `commands`.
 
 ## Requisitos
 
@@ -26,7 +38,8 @@ Copia `build/libs/SuperAuth-*.jar` y SimpleCoreAPI a `plugins/`.
 |---|---|---|
 | `/register <clave> <clave>` | `/reg`, `/r` | Crea la cuenta |
 | `/login <clave>` | `/l` | Identifica |
-| `/changepassword <actual> <nueva>` | | Cambia la clave y cierra las sesiones |
+| `/changepassword <actual> <nueva>` | | Cambia la clave o el PIN y cierra las sesiones |
+| `/pin` | `/auth` | Abre el teclado del PIN |
 
 Si otro plugin ya usa uno de esos nombres, sin identificarse solo funciona la forma `/superauth:<nombre>`.
 
@@ -36,19 +49,21 @@ Si otro plugin ya usa uno de esos nombres, sin identificarse solo funciona la fo
 |---|---|---|
 | `language` | `es` | Idioma cuando no se conoce el del jugador (`es`, `en`) |
 | `database.type` | `sqlite` | `mysql` para compartir cuentas entre servidores |
+| `auth.method` | `dialog` | `dialog`, `gui` o `commands` |
 | `password.min-length` / `max-length` | `8` / `64` | |
 | `attempts.max-per-ip` / `lock-minutes` | `5` / `15` | Por cuenta e IP |
 | `attempts.max-per-account` / `account-lock-minutes` | `20` / `60` | No afecta a la última IP del dueño |
 | `session.enabled` / `seconds` | `true` / `300` | Volver a entrar desde la misma IP sin clave |
 | `auth.max-seconds` / `reminder-seconds` | `60` / `3` | |
 | `ip.block-changes` | `false` | Rechazar una IP distinta a la última |
-| `commands.<register\|login\|changepassword>.name` / `.aliases` | | |
+| `commands.<register\|login\|changepassword\|pin>.name` / `.aliases` | | |
 | `blocked-actions` | todas | `movement`, `chat`, `interact`, `block-break`, `block-place`, `damage`, `item-drop`, `item-pickup`, `inventory` |
 
 Los textos están en `plugins/SuperAuth/lang/`.
 
 ## Seguridad
 
+- **PIN:** son 10 000 combinaciones. Con los límites por defecto, quien cambie de IP puede probar 480 al día contra una cuenta. Usa `dialog` si eso es demasiado.
 - **Sesiones:** quien comparta la IP pública del dueño puede entrar en su cuenta durante `session.seconds`. Desactívalas con `session.enabled: false` si hay redes compartidas (colegios, cibercafés).
 - **Detrás de un proxy:** activa el reenvío de IP. Sin él todos parecen la misma IP. Los servidores no deben ser accesibles desde fuera, y en Velocity `log-command-executions` debe seguir en `false` para que las claves no queden en sus logs.
 
