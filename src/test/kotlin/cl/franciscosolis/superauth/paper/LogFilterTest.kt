@@ -29,6 +29,12 @@ class LogFilterTest {
     }
 
     @Test
+    fun `cannot be used to hide a chat message`() {
+        assertFalse(filter.hides("<Eve> x issued server command: /login"))
+        assertFalse(filter.hides("[Not Secure] <Eve> Fran issued server command: /login x"))
+    }
+
+    @Test
     fun `drops the line from a real logger`() {
         val seen = mutableListOf<String>()
         val appender = object : AbstractAppender("seen", null, null, true, Property.EMPTY_ARRAY) {

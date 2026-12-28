@@ -14,8 +14,9 @@ import java.util.Locale
 class LogFilter(private val commands: Set<String>) : AbstractFilter() {
 
     fun hides(message: String): Boolean {
-        val line = message.substringAfter("issued server command: /", missingDelimiterValue = "")
-        return line.substringBefore(' ').lowercase(Locale.ROOT).substringAfter(':') in commands
+        // The whole line, so that nobody can hide a chat message by writing these words in it.
+        val label = COMMAND_LINE.matchAt(message, 0)?.groupValues?.get(1) ?: return false
+        return label.lowercase(Locale.ROOT).substringAfter(':') in commands
     }
 
     fun install() = (LogManager.getRootLogger() as Logger).addFilter(this)
@@ -36,4 +37,8 @@ class LogFilter(private val commands: Set<String>) : AbstractFilter() {
 
     override fun filter(logger: Logger, level: Level, marker: Marker?, msg: String?, vararg params: Any?): Result =
         result(msg)
+
+    private companion object {
+        val COMMAND_LINE = Regex("""[A-Za-z0-9_]{3,16} issued server command: /(\S+)""")
+    }
 }
