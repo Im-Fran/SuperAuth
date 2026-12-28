@@ -21,11 +21,13 @@ dependencies {
     compileOnly("cl.franciscosolis.dev:simplecoreapi-bungee:$simpleCoreApi")
     compileOnly("io.papermc.paper:paper-api:$paperApi")
     compileOnly("com.velocitypowered:velocity-api:4.4.1")
+    compileOnly("org.apache.logging.log4j:log4j-core:2.26.0")
     compileOnly("net.md-5:bungeecord-api:26.1-R0.1-SNAPSHOT")
 
     testImplementation(kotlin("test"))
     testImplementation("cl.franciscosolis.dev:simplecoreapi-core:$simpleCoreApi")
     testImplementation("io.papermc.paper:paper-api:$paperApi")
+    testImplementation("org.apache.logging.log4j:log4j-core:2.26.0")
     testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.134.1")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

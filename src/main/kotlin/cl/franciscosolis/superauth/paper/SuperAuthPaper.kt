@@ -14,6 +14,12 @@ import java.util.logging.Level
 /** Backend side: authentication, captcha and user management. */
 class SuperAuthPaper : JavaPlugin() {
 
+    private var logFilter: LogFilter? = null
+
+    override fun onDisable() {
+        logFilter?.uninstall()
+    }
+
     override fun onEnable() {
         // Any failure here would leave an offline server running without authentication.
         runCatching(::start).onFailure {
@@ -33,6 +39,9 @@ class SuperAuthPaper : JavaPlugin() {
             settings.passwordLength,
         )
         val auth = PaperAuth(this, service, AuthState(), settings, Messages(this, settings.language), database)
+        // Before the commands exist, so that no password is ever logged.
+        val secret = listOf(settings.register, settings.login, settings.changePassword).flatMap { it.all }.toSet()
+        logFilter = LogFilter(secret).also { it.install() }
         val connections = ConnectionListener(auth)
         server.pluginManager.registerEvents(connections, this)
         val commands = AuthCommands(auth).also { it.register() }
