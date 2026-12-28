@@ -28,10 +28,14 @@ class AuthStorageTest {
         val database = requireModule<DatabaseModule>().sqlite(this, File(folder, "users.db"))
         database.use {
             val users = UserRepository(it)
-            users.save(User("Fran", "hash", AuthMethod.GUI))
-            users.save(User("FRAN", "other", AuthMethod.DIALOG, premium = true, lastIp = "203.0.113.7"))
+            assertTrue(users.create(User("Fran", "hash", AuthMethod.GUI, lastIp = "a")))
+            assertFalse(users.create(User("FRAN", "other", AuthMethod.DIALOG)))
+            assertFalse(users.updateLastIp("fran", "stale", "b"))
+            assertFalse(users.updatePassword("fran", "stale", "new"))
+            assertTrue(users.updatePassword("fran", "hash", "new"))
+            assertTrue(users.updateLastIp("fran", "new", "203.0.113.7"))
 
-            assertEquals(User("FRAN", "other", AuthMethod.DIALOG, premium = true, lastIp = "203.0.113.7"), users.find("fran"))
+            assertEquals(User("Fran", "new", AuthMethod.GUI, lastIp = "203.0.113.7"), users.find("fran"))
             assertTrue(users.delete("fRaN"))
             assertNull(users.find("Fran"))
         }

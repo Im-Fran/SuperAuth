@@ -26,7 +26,8 @@ class AuthService(
         if (users.find(name) != null) return AuthResult.AlreadyRegistered
         if (password != confirmation) return AuthResult.Mismatch
         if (password.length !in passwordLength) return AuthResult.BadLength
-        users.save(User(name, PasswordHasher.hash(password), AuthMethod.COMMANDS, lastIp = ip))
+        val user = User(name, PasswordHasher.hash(password), AuthMethod.COMMANDS, lastIp = ip)
+        if (!users.create(user)) return AuthResult.AlreadyRegistered
         sessions.open(name, ip)
         return AuthResult.Success
     }
@@ -34,8 +35,13 @@ class AuthService(
     fun login(name: String, password: String, ip: String): AuthResult {
         val user = users.find(name) ?: return AuthResult.NotRegistered
         check(user, password, ip)?.let { return it }
-        users.save(user.copy(lastIp = ip))
+        // The password may have changed while this one was being checked.
+        if (!users.updateLastIp(name, user.passwordHash, ip)) return AuthResult.WrongPassword
         sessions.open(name, ip)
+        if (users.find(name)?.passwordHash != user.passwordHash) {
+            sessions.close(name)
+            return AuthResult.WrongPassword
+        }
         return AuthResult.Success
     }
 
@@ -43,7 +49,7 @@ class AuthService(
         val user = users.find(name) ?: return AuthResult.NotRegistered
         check(user, current, ip)?.let { return it }
         if (new.length !in passwordLength) return AuthResult.BadLength
-        users.save(user.copy(passwordHash = PasswordHasher.hash(new)))
+        if (!users.updatePassword(name, user.passwordHash, PasswordHasher.hash(new))) return AuthResult.WrongPassword
         sessions.close(name)
         return AuthResult.Success
     }
@@ -56,11 +62,9 @@ class AuthService(
 
     /** `null` if [password] is right and [ip] may try it. */
     private fun check(user: User, password: String, ip: String): AuthResult? {
-        attempts.lockedFor(user.name, ip)?.let { return AuthResult.Locked(it) }
-        if (!PasswordHasher.verify(password, user.passwordHash)) {
-            attempts.fail(user.name, ip)
-            return attempts.lockedFor(user.name, ip)?.let { AuthResult.Locked(it) } ?: AuthResult.WrongPassword
-        }
+        val trusted = ip == user.lastIp
+        attempts.attempt(user.name, ip, trusted)?.let { return AuthResult.Locked(it) }
+        if (!PasswordHasher.verify(password, user.passwordHash)) return AuthResult.WrongPassword
         attempts.succeed(user.name, ip)
         return null
     }

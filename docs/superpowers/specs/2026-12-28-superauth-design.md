@@ -23,7 +23,7 @@ Java 25, Kotlin, Gradle Kotlin DSL. Paper 26.3+, Velocity 4, BungeeCord. SimpleC
 - Todo está bloqueado hasta autenticarse. Los comandos permitidos se comparan por **nombre exacto**, nunca por texto contenido.
 - Si la base de datos falla, no se entra.
 - Contraseñas y PIN con PBKDF2, calculados fuera del hilo principal. Nunca aparecen en consola ni logs.
-- Intentos fallidos persistentes: 5 por cuenta e IP bloquean 15 min; 20 por cuenta (cualquier IP) bloquean 60 min **(mi decisión)**.
+- Intentos fallidos persistentes: 5 por cuenta e IP bloquean 15 min; 20 por cuenta bloquean 60 min a cualquier IP salvo la última con la que entró el dueño **(mi decisión)**.
 - Se rechaza la conexión si el nombre ya está conectado, o si difiere solo en mayúsculas del registrado.
 - Nombres válidos: `[A-Za-z0-9_]{3,16}`.
 

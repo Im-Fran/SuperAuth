@@ -42,21 +42,25 @@ class UserRepository(private val database: Database) {
         map = ::read,
     ).firstOrNull()
 
-    /** Inserts or replaces the account with the name of [user]. */
-    fun save(user: User) {
-        database.transaction {
-            val updated = update(
-                "UPDATE superauth_users SET name = ?, password_hash = ?, auth_method = ?, premium = ?, last_ip = ? WHERE name_key = ?",
-                user.name, user.passwordHash, user.method.name, user.premium, user.lastIp, key(user.name),
-            )
-            if (updated == 0) {
-                update(
-                    "INSERT INTO superauth_users (name_key, name, password_hash, auth_method, premium, last_ip) VALUES (?, ?, ?, ?, ?, ?)",
-                    key(user.name), user.name, user.passwordHash, user.method.name, user.premium, user.lastIp,
-                )
-            }
-        }
-    }
+    /** @return `false` if there already is an account with that name. */
+    fun create(user: User): Boolean = runCatching {
+        database.update(
+            "INSERT INTO superauth_users (name_key, name, password_hash, auth_method, premium, last_ip) VALUES (?, ?, ?, ?, ?, ?)",
+            key(user.name), user.name, user.passwordHash, user.method.name, user.premium, user.lastIp,
+        )
+    }.map { true }.getOrElse { if (find(user.name) == null) throw it else false }
+
+    /** @return `false` if the password is no longer [passwordHash]. */
+    fun updateLastIp(name: String, passwordHash: String, ip: String): Boolean = database.update(
+        "UPDATE superauth_users SET last_ip = ? WHERE name_key = ? AND password_hash = ?",
+        ip, key(name), passwordHash,
+    ) > 0
+
+    /** @return `false` if the password is no longer [oldHash]. */
+    fun updatePassword(name: String, oldHash: String, newHash: String): Boolean = database.update(
+        "UPDATE superauth_users SET password_hash = ? WHERE name_key = ? AND password_hash = ?",
+        newHash, key(name), oldHash,
+    ) > 0
 
     /** @return `true` if there was such an account. */
     fun delete(name: String): Boolean =

@@ -73,7 +73,7 @@ class AuthServiceTest {
     @Test
     fun `locks after five wrong passwords, the right one included`() {
         register()
-        repeat(4) { auth.login("Fran", "wrongpass", "b") }
+        repeat(5) { assertEquals(AuthResult.WrongPassword, auth.login("Fran", "wrongpass", "b")) }
 
         assertIs<AuthResult.Locked>(auth.login("Fran", "wrongpass", "b"))
         assertIs<AuthResult.Locked>(auth.login("Fran", "password1", "b"))
@@ -96,6 +96,15 @@ class AuthServiceTest {
         repeat(5) { auth.changePassword("Fran", "wrongpass", "password2", "b") }
 
         assertIs<AuthResult.Locked>(auth.login("Fran", "password1", "b"))
+    }
+
+    @Test
+    fun `others locking the account do not keep its owner out`() {
+        register()
+        repeat(20) { auth.login("Fran", "wrongpass", "ip$it") }
+
+        assertIs<AuthResult.Locked>(auth.login("Fran", "password1", "new"))
+        assertEquals(AuthResult.Success, auth.login("Fran", "password1", "a"))
     }
 
     @Test

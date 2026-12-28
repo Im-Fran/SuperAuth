@@ -14,8 +14,9 @@ data class Limits(
 )
 
 /**
- * Failed password attempts, per account and IP and per account alone. A count is forgotten once its
- * lock time passes without another failure. Every call blocks.
+ * Password attempts, per account and IP and per account alone. An attempt is counted before the
+ * password is checked, so that attempts made at once cannot pass the limit, and [succeed] takes it
+ * back. A count is forgotten once its lock time passes without another attempt. Every call blocks.
  */
 class AttemptLimiter(
     private val database: Database,
@@ -34,46 +35,47 @@ class AttemptLimiter(
         )
     }
 
-    /** How long [name] stays locked for [ip], or `null` if it may try. */
-    fun lockedFor(name: String, ip: String): Duration? = listOfNotNull(
-        remaining(name, ip, limits.perIp, limits.ipLock),
-        remaining(name, ACCOUNT, limits.perAccount, limits.accountLock),
-    ).maxOrNull()
+    /**
+     * Counts an attempt of [name] from [ip]. Returns how long it is locked, or `null` if it may go on.
+     * A [trusted] IP is not held back by what others tried on the account.
+     */
+    fun attempt(name: String, ip: String, trusted: Boolean = false): Duration? =
+        count(name, ip, limits.perIp, limits.ipLock)
+            ?: if (trusted) null else count(name, ACCOUNT, limits.perAccount, limits.accountLock)
 
-    fun fail(name: String, ip: String) {
-        count(name, ip, limits.ipLock)
-        count(name, ACCOUNT, limits.accountLock)
-    }
-
+    /** The attempt from [ip] had the right password. */
     fun succeed(name: String, ip: String) {
         database.update("DELETE FROM superauth_attempts WHERE name_key = ? AND ip = ?", key(name), ip)
+        database.update(
+            "UPDATE superauth_attempts SET failures = failures - 1 WHERE name_key = ? AND ip = ? AND failures > 0",
+            key(name), ACCOUNT,
+        )
     }
 
-    private fun remaining(name: String, ip: String, max: Int, lock: Duration): Duration? = database.query(
-        "SELECT failures, updated_at FROM superauth_attempts WHERE name_key = ? AND ip = ?",
-        key(name),
-        ip,
-    ) { it.getInt(1) to it.getLong(2) }
-        .firstOrNull()
-        ?.takeIf { (failures, _) -> failures >= max }
-        ?.let { (_, updatedAt) -> (updatedAt + lock.inWholeMilliseconds - clock()).milliseconds }
-        ?.takeIf { it.isPositive() }
-
-    private fun count(name: String, ip: String, lock: Duration) {
+    private fun count(name: String, ip: String, max: Int, lock: Duration): Duration? {
         val now = clock()
-        // One statement, so that servers sharing the database cannot lose a failure.
+        val expired = now - lock.inWholeMilliseconds
+        // One statement checks the limit and counts, also between servers sharing the database.
         fun increment() = database.update(
             "UPDATE superauth_attempts SET failures = CASE WHEN updated_at <= ? THEN 1 ELSE failures + 1 END, " +
-                "updated_at = ? WHERE name_key = ? AND ip = ?",
-            now - lock.inWholeMilliseconds, now, key(name), ip,
-        )
-        if (increment() > 0) return
-        runCatching {
+                "updated_at = ? WHERE name_key = ? AND ip = ? AND (failures < ? OR updated_at <= ?)",
+            expired, now, key(name), ip, max, expired,
+        ) > 0
+
+        fun lockedUntil() = database.query(
+            "SELECT updated_at FROM superauth_attempts WHERE name_key = ? AND ip = ?",
+            key(name),
+            ip,
+        ) { it.getLong(1) + lock.inWholeMilliseconds }.firstOrNull()
+
+        if (increment()) return null
+        // Either there is no row yet or it is at the limit. Another thread may be inserting it right now.
+        val inserted = runCatching {
             database.update("INSERT INTO superauth_attempts VALUES (?, ?, 1, ?)", key(name), ip, now)
-        }.onFailure {
-            // Someone else inserted the row first.
-            if (increment() == 0) throw it
         }
+        if (inserted.isSuccess || increment()) return null
+        val until = lockedUntil() ?: throw checkNotNull(inserted.exceptionOrNull())
+        return (until - now).milliseconds
     }
 
     private fun key(name: String) = name.lowercase(Locale.ROOT)
