@@ -47,6 +47,7 @@ class PasswordInChatTest {
         login = setOf("login", "l"),
         register = setOf("register", "reg", "r"),
         other = setOf("changepassword", "c"),
+        pin = setOf("pin", "auth"),
         minLength = minLength,
     )
 
@@ -69,6 +70,14 @@ class PasswordInChatTest {
         kotlin.test.assertTrue(typed("l 0042"))
         kotlin.test.assertTrue(typed("c 0042 1111"))
         kotlin.test.assertFalse(typed("l 42"))
+    }
+
+    @Test
+    fun `spots a pin typed after the pin command, and nothing else`() {
+        kotlin.test.assertTrue(typed("pin 0042"))
+        kotlin.test.assertTrue(typed("Auth 0042"))
+        kotlin.test.assertFalse(typed("pin this"))
+        kotlin.test.assertFalse(typed("pin 0042 to the board"))
     }
 
     @Test

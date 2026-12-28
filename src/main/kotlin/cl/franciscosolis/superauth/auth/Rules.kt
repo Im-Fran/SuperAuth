@@ -35,10 +35,13 @@ fun looksLikeTypedPassword(
     register: Set<String>,
     other: Set<String>,
     minLength: Int,
+    pin: Set<String> = emptySet(),
 ): Boolean {
     val words = message.trim().split(WHITESPACE)
     if (words.size < 2) return false
     val label = words[0].lowercase(Locale.ROOT)
+    // Takes no password, but someone may still add their PIN to it.
+    if (label in pin) return words.size == 2 && isPin(words[1])
     if (label.length > 1) return label in login || label in register || label in other
     // Not just the current minimum: an account may be older than a raise of it.
     val shortest = minOf(minLength, SHORTEST_GUESS)

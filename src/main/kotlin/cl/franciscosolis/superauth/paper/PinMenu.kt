@@ -23,6 +23,10 @@ class PinMenu(private val auth: PaperAuth) : Listener {
     fun owns(inventory: Inventory): Boolean = (inventory.getHolder(false) as? Menu)?.plugin === auth.plugin
 
     fun open(player: Player, registered: Boolean) {
+        // A 4 digit account can only be created where the server asks for PINs.
+        if (!registered && auth.settings.method != AuthMethod.GUI) {
+            return auth.messages.send(player, "error.not-pin-server")
+        }
         val menu = menus.create(auth.plugin, auth.messages.get("pin.title", player), rows = 6)
         val entry = PinEntry(confirm = !registered)
 

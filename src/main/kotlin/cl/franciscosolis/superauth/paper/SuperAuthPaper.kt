@@ -44,7 +44,7 @@ class SuperAuthPaper : JavaPlugin() {
         )
         val auth = PaperAuth(this, service, AuthState(), settings, Messages(this, settings.language), database)
         // Before the commands exist, so that no password is ever logged.
-        val secret = listOf(settings.register, settings.login, settings.changePassword).flatMap { it.all }.toSet()
+        val secret = listOf(settings.register, settings.login, settings.changePassword, settings.pin).flatMap { it.all }.toSet()
         logFilter = LogFilter(secret).also { it.install() }
         val pinMenu = PinMenu(auth)
         server.pluginManager.registerEvents(pinMenu, this)
@@ -59,6 +59,7 @@ class SuperAuthPaper : JavaPlugin() {
                     register = settings.register.all.toSet(),
                     other = settings.changePassword.all.toSet(),
                     minLength = settings.passwordLength.first,
+                    pin = settings.pin.all.toSet(),
                 )
             }, pinMenu::owns) { player -> auth.messages.send(player, "warning.password-in-chat") },
             this,
