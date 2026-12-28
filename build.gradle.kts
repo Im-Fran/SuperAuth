@@ -25,6 +25,8 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation("cl.franciscosolis.dev:simplecoreapi-core:$simpleCoreApi")
+    testImplementation("io.papermc.paper:paper-api:$paperApi")
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.134.1")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testRuntimeOnly("org.xerial:sqlite-jdbc:3.55.0.0")

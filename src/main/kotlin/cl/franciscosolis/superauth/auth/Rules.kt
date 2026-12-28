@@ -20,3 +20,7 @@ fun isAllowedCommand(message: String, allowed: Set<String>): Boolean {
     if (!message.startsWith('/')) return false
     return message.drop(1).substringBefore(' ').lowercase(Locale.ROOT).removePrefix(NAMESPACE) in allowed
 }
+
+/** Whether a chat [message] is one of the [labels] with its arguments, typed without the slash. */
+fun looksLikeAuthCommand(message: String, labels: Set<String>): Boolean =
+    ' ' in message.trim() && message.trim().substringBefore(' ').lowercase(Locale.ROOT) in labels

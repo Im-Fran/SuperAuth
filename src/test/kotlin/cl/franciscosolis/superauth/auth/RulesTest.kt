@@ -29,3 +29,16 @@ class RulesTest {
         assertNull(refuseJoin("Fran", emptyList(), "Fran"))
     }
 }
+
+class PasswordInChatTest {
+
+    @Test
+    fun `spots a command typed without the slash`() {
+        val labels = setOf("login", "register")
+
+        kotlin.test.assertTrue(looksLikeAuthCommand("Login secret123", labels))
+        kotlin.test.assertTrue(looksLikeAuthCommand("register a a", labels))
+        kotlin.test.assertFalse(looksLikeAuthCommand("login", labels))
+        kotlin.test.assertFalse(looksLikeAuthCommand("how do I login here", labels))
+    }
+}

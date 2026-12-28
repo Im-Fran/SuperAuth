@@ -35,7 +35,13 @@ class SuperAuthPaper : JavaPlugin() {
         val auth = PaperAuth(this, service, AuthState(), settings, Messages(this, settings.language), database)
         val connections = ConnectionListener(auth)
         server.pluginManager.registerEvents(connections, this)
-        AuthCommands(auth).register()
+        val commands = AuthCommands(auth).also { it.register() }
+        server.pluginManager.registerEvents(
+            BlockListener(auth.state, commands::allows, settings.blockedActions, commands.labels) { player ->
+                auth.messages.send(player, "warning.password-in-chat")
+            },
+            this,
+        )
         // Enabled with players inside, after a reload: none of them is authenticated.
         server.onlinePlayers.forEach { connections.welcome(it, resume = false) }
     }
