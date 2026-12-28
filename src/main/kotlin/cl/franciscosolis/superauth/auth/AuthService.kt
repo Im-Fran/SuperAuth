@@ -57,15 +57,15 @@ class AuthService(
     /** Whether [name] may come back from [ip] without its password. */
     fun resume(name: String, ip: String): Boolean = users.find(name) != null && sessions.isValid(name, ip)
 
-    /** Starts the session of a player who leaves while authenticated. */
-    fun disconnect(name: String, ip: String) = sessions.open(name, ip)
+    /** Renews the session of a player who leaves while authenticated, unless it was ended meanwhile. */
+    fun disconnect(name: String, ip: String) = sessions.renew(name, ip)
 
     /** `null` if [password] is right and [ip] may try it. */
     private fun check(user: User, password: String, ip: String): AuthResult? {
         val trusted = ip == user.lastIp
         attempts.attempt(user.name, ip, trusted)?.let { return AuthResult.Locked(it) }
         if (!PasswordHasher.verify(password, user.passwordHash)) return AuthResult.WrongPassword
-        attempts.succeed(user.name, ip)
+        attempts.succeed(user.name, ip, trusted)
         return null
     }
 }

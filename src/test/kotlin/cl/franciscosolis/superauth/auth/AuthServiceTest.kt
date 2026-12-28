@@ -18,12 +18,13 @@ class AuthServiceTest {
     lateinit var folder: File
     private lateinit var users: UserRepository
     private lateinit var auth: AuthService
+    private var now = 1_000_000L
 
     @BeforeTest
     fun setUp() {
         val database = testDatabase(folder)
         users = UserRepository(database)
-        auth = AuthService(users, AttemptLimiter(database, Limits()), SessionStore(database, 300.seconds))
+        auth = AuthService(users, AttemptLimiter(database, Limits()), SessionStore(database, 300.seconds, clock = { now }))
     }
 
     private fun register(password: String = "password1") = auth.register("Fran", password, password, "a")
@@ -110,9 +111,28 @@ class AuthServiceTest {
     @Test
     fun `leaving renews the session`() {
         register()
+        now += 200_000
+        auth.disconnect("Fran", "a")
+        now += 200_000
+
+        assertTrue(auth.resume("Fran", "a"))
+    }
+
+    @Test
+    fun `leaving does not reopen a session that was ended`() {
+        register()
         auth.changePassword("Fran", "password1", "password2", "a")
         auth.disconnect("Fran", "a")
 
-        assertTrue(auth.resume("Fran", "a"))
+        assertFalse(auth.resume("Fran", "a"))
+    }
+
+    @Test
+    fun `the trusted ip does not unlock the account for others`() {
+        register()
+        repeat(20) { auth.login("Fran", "wrongpass", "ip$it") }
+        auth.login("Fran", "password1", "a")
+
+        assertIs<AuthResult.Locked>(auth.login("Fran", "password1", "new"))
     }
 }

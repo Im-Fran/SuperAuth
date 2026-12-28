@@ -1,5 +1,6 @@
 package cl.franciscosolis.superauth.auth
 
+import java.net.InetAddress
 import java.util.Locale
 
 enum class JoinRefusal { BAD_NAME, ALREADY_ONLINE, WRONG_CASE }
@@ -24,3 +25,9 @@ fun isAllowedCommand(message: String, allowed: Set<String>): Boolean {
 /** Whether a chat [message] is one of the [labels] with its arguments, typed without the slash. */
 fun looksLikeAuthCommand(message: String, labels: Set<String>): Boolean =
     ' ' in message.trim() && message.trim().substringBefore(' ').lowercase(Locale.ROOT) in labels
+
+/**
+ * Whether a session may let someone in from [address] without a password. From loopback every player
+ * may look the same (a proxy without IP forwarding), and an [operator] is too much to lose.
+ */
+fun mayResume(address: InetAddress, operator: Boolean): Boolean = !address.isLoopbackAddress && !operator

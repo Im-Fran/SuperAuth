@@ -44,8 +44,10 @@ class AttemptLimiter(
             ?: if (trusted) null else count(name, ACCOUNT, limits.perAccount, limits.accountLock)
 
     /** The attempt from [ip] had the right password. */
-    fun succeed(name: String, ip: String) {
+    fun succeed(name: String, ip: String, trusted: Boolean = false) {
         database.update("DELETE FROM superauth_attempts WHERE name_key = ? AND ip = ?", key(name), ip)
+        // A trusted attempt was never counted for the account.
+        if (trusted) return
         database.update(
             "UPDATE superauth_attempts SET failures = failures - 1 WHERE name_key = ? AND ip = ? AND failures > 0",
             key(name), ACCOUNT,

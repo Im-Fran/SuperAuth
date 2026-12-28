@@ -28,6 +28,14 @@ class SessionStore(
         }
     }
 
+    /** Extends the session of [name] on [ip], if it has not been closed. */
+    fun renew(name: String, ip: String) {
+        database.update(
+            "UPDATE superauth_sessions SET expires_at = ? WHERE name_key = ? AND ip = ?",
+            clock() + duration.inWholeMilliseconds, key(name), ip,
+        )
+    }
+
     fun isValid(name: String, ip: String): Boolean = duration.isPositive() && database.query(
         "SELECT 1 FROM superauth_sessions WHERE name_key = ? AND ip = ? AND expires_at > ?",
         key(name), ip, clock(),

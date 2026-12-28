@@ -1,6 +1,7 @@
 package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.superauth.auth.JoinRefusal
+import cl.franciscosolis.superauth.auth.mayResume
 import cl.franciscosolis.superauth.auth.refuseJoin
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
@@ -53,9 +54,10 @@ class ConnectionListener(private val auth: PaperAuth) : Listener {
         auth.state.forget(player.uniqueId)
         val name = player.name
         val ip = player.ip
+        val resumable = resume && mayResume(player.address!!.address, player.isOp)
         auth.async(
             player,
-            { (find(name) != null) to (resume && resume(name, ip)) },
+            { (find(name) != null) to (resumable && resume(name, ip)) },
             failed = { player.kick(auth.messages.get("kick.unavailable", player)) },
         ) { (registered, resumed) ->
             if (resumed) {

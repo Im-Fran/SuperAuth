@@ -33,7 +33,7 @@ Java 25, Kotlin, Gradle Kotlin DSL. Paper 26.3+, Velocity 4, BungeeCord. SimpleC
 - PIN de 4 dígitos en inventario; `/pin` lo reabre.
 - Diálogo nativo con `closeable = false` y `onFailure` para volver a mostrarlo. Método por defecto, como antes.
 - Cambiar la clave exige la actual y cierra las sesiones.
-- Sesión: misma cuenta e IP durante 300 s, guardada en la base (vale entre servidores).
+- Sesión: misma cuenta e IP durante 300 s, guardada en la base (vale entre servidores). No se reanuda desde loopback ni a operadores **(mi decisión)**.
 - Tiempo máximo para autenticarse: 60 s **(mi decisión; antes 30)**.
 - Bloqueo por cambio de IP: opcional y **desactivado (mi decisión)**, porque deja fuera a quien tiene IP dinámica.
 

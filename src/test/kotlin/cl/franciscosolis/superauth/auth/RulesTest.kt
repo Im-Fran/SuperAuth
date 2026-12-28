@@ -21,6 +21,16 @@ class RulesTest {
     }
 
     @Test
+    fun `never resumes from loopback or for an operator`() {
+        val remote = java.net.InetAddress.getByName("203.0.113.7")
+
+        assertTrue(mayResume(remote, operator = false))
+        assertFalse(mayResume(remote, operator = true))
+        assertFalse(mayResume(java.net.InetAddress.getByName("127.0.0.1"), operator = false))
+        assertFalse(mayResume(java.net.InetAddress.getByName("::1"), operator = false))
+    }
+
+    @Test
     fun `refuses bad, duplicated and differently cased names`() {
         assertEquals(JoinRefusal.BAD_NAME, refuseJoin("a b", emptyList(), null))
         assertEquals(JoinRefusal.BAD_NAME, refuseJoin("ab", emptyList(), null))
