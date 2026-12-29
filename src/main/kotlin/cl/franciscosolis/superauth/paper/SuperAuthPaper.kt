@@ -51,6 +51,7 @@ class SuperAuthPaper : JavaPlugin() {
     /** `null` if it cannot be had here: behind a proxy, in online mode, or on a Paper that changed. */
     private var handshake: Handshake? = null
     private var premium: PremiumLogin? = null
+    private var tabHeads: TabHeads? = null
     private var commands: List<String> = emptyList()
     /** Also the names commands had before a reload: someone may still type one, with their password. */
     private val secretCommands = mutableSetOf<String>()
@@ -61,6 +62,7 @@ class SuperAuthPaper : JavaPlugin() {
 
     override fun onDisable() {
         runCatching { handshake?.uninstall() }
+        runCatching { tabHeads?.uninstall() }
         // Before the server saves them: nobody keeps the captcha map.
         captcha?.let { server.onlinePlayers.forEach(it::cancel) }
         if (::stash.isInitialized) server.onlinePlayers.forEach(stash::restore)
@@ -84,6 +86,7 @@ class SuperAuthPaper : JavaPlugin() {
             }
             // First: what listens for verified logins is only registered if there can be any.
             installHandshake()
+            installTabHeads()
             start()
         }.onFailure(::shutdown)
     }
@@ -96,6 +99,16 @@ class SuperAuthPaper : JavaPlugin() {
                 .also { it.install() }
         }.onFailure {
             logger.log(Level.SEVERE, "Premium mode cannot work on this version of Paper: premium players use their password", it)
+        }.getOrNull()
+    }
+
+    // In online mode the client already draws them.
+    private fun installTabHeads() {
+        if (server.onlineMode) return
+        tabHeads = runCatching {
+            TabHeads(logger) { config.getBoolean("tab.show-heads", true) }.also { it.install() }
+        }.onFailure {
+            logger.log(Level.WARNING, "No faces in the player list on this version of Paper", it)
         }.getOrNull()
     }
 

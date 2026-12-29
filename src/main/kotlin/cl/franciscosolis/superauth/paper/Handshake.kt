@@ -1,12 +1,10 @@
 package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.superauth.auth.isValidName
-import io.netty.channel.Channel
 import io.netty.channel.ChannelHandlerContext
 import io.netty.channel.ChannelInboundHandlerAdapter
 import net.kyori.adventure.key.Key
 import java.lang.reflect.Field
-import java.lang.reflect.Proxy
 import java.net.InetSocketAddress
 import java.security.KeyPair
 import java.util.UUID
@@ -14,7 +12,6 @@ import java.util.concurrent.CompletableFuture
 import java.util.logging.Level
 import java.util.logging.Logger
 
-private const val PACKET_HANDLER = "packet_handler"
 private const val OURS = "superauth_premium"
 private const val PROTOCOL = "net.minecraft.network.protocol"
 
@@ -53,30 +50,16 @@ class Handshake(
     private val server = field("server")
     private val keyPair = Class.forName("net.minecraft.server.MinecraftServer").getMethod("getKeyPair")
 
-    private val listeners = Class.forName("io.papermc.paper.network.ChannelInitializeListenerHolder")
-    private val listener = Class.forName("io.papermc.paper.network.ChannelInitializeListener")
+    private var remove: (() -> Unit)? = null
 
     private fun field(name: String): Field = loginClass.getDeclaredField(name).apply { isAccessible = true }
 
     fun install() {
-        val added = Proxy.newProxyInstance(listener.classLoader, arrayOf(listener)) { proxy, method, args ->
-            when (method.name) {
-                "afterInitChannel" -> add(args[0] as Channel)
-                "equals" -> return@newProxyInstance proxy === args[0]
-                "hashCode" -> return@newProxyInstance System.identityHashCode(proxy)
-                "toString" -> return@newProxyInstance OURS
-            }
-            null
-        }
-        listeners.getMethod("addListener", Key::class.java, listener).invoke(null, key, added)
+        remove = onNewChannel(key) { it.pipeline().addBefore(PACKET_HANDLER, OURS, Hello()) }
     }
 
     fun uninstall() {
-        listeners.getMethod("removeListener", Key::class.java).invoke(null, key)
-    }
-
-    private fun add(channel: Channel) {
-        if (channel.pipeline().get(PACKET_HANDLER) != null) channel.pipeline().addBefore(PACKET_HANDLER, OURS, Hello())
+        remove?.invoke()
     }
 
     /** Sees the first packet of a login, and leaves. */

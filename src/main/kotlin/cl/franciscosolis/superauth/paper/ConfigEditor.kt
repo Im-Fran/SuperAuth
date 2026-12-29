@@ -96,7 +96,7 @@ private fun isFreeCommand(key: String, name: String, current: (String) -> Any?, 
 }
 
 /** What anyone with the permission may change: nothing that bears on who gets in. */
-private val HARMLESS = setOf("language", "titles.enabled", "auth.reminder-seconds")
+private val HARMLESS = setOf("language", "titles.enabled", "tab.show-heads", "auth.reminder-seconds")
 
 /**
  * Whether only an operator may change [key] from [old] to [new]: everything but what is known to be

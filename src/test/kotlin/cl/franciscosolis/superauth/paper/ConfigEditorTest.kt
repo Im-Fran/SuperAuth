@@ -63,7 +63,7 @@ class ConfigEditorTest {
 
     @Test
     fun `lets who is not an operator change only what cannot weaken anything`() {
-        val harmless = setOf("language", "titles.enabled", "auth.reminder-seconds")
+        val harmless = setOf("language", "titles.enabled", "tab.show-heads", "auth.reminder-seconds")
         SETTING_CATEGORIES.values.flatten().filterNot { it.startsWith("actions.") }.forEach {
             assertEquals(it !in harmless, settingNeedsOperator(it, values[it], values[it]), it)
         }

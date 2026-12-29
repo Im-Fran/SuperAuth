@@ -110,6 +110,7 @@ class Settings(config: YamlFile) {
             "ip.block-changes" to false,
             "premium.autologin" to false,
             "titles.enabled" to true,
+            "tab.show-heads" to true,
             "actions.before-register" to emptyList<String>(),
             "actions.before-login" to emptyList<String>(),
             "actions.after-register" to emptyList<String>(),

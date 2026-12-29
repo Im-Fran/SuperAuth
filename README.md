@@ -95,7 +95,7 @@ En `/superauth`, el botón **Administración** abre un menú con los usuarios, l
 
 - **Configuración** (`superauth.admin.config`): todas las claves de `config.yml` por categoría, más el lugar de inicio de sesión. Cada cambio se guarda y se aplica al momento; `database.*` se aplica al reiniciar.
 - **Textos** (mismo permiso): los de `lang/es.yml` y `lang/en.yml`.
-- Sin ser operador, el permiso solo alcanza para `language`, `titles.enabled`, `auth.reminder-seconds`, los textos y las acciones que no ejecutan comandos. Todo lo demás pide OP.
+- Sin ser operador, el permiso solo alcanza para `language`, `titles.enabled`, `tab.show-heads`, `auth.reminder-seconds`, los textos y las acciones que no ejecutan comandos. Todo lo demás pide OP.
 - Con un proxy, desde aquí solo se edita la configuración de este servidor, no la del proxy.
 
 ## Acciones, títulos, placeholders y eventos
@@ -149,6 +149,10 @@ Un lugar aparte donde los jugadores se identifican, sin inventario ni efectos; a
 - Solo quien tiene el permiso `superauth.admin.lobby` y ya se identificó puede construir en ellos.
 - Lo apartado se guarda en los datos del propio jugador: sobrevive a una caída del servidor. **Antes de quitar el plugin**, apaga o reinicia el servidor con normalidad para que se devuelva.
 - Quien entra por sesión o en modo premium no se mueve. Se guarda en `auth-spawn` de `config.yml`.
+
+## Cabezas en el tab
+
+En un servidor `online-mode=false` el cliente no dibuja las caras junto a los nombres. Con `tab.show-heads: true` (por defecto) se dibujan como en un servidor premium, desde la siguiente entrada de cada jugador. Las cuentas premium verificadas muestran su skin; las demás, la cara por defecto. Solo cambia eso: el cliente además aplica su lista de bloqueados, como en un servidor premium.
 
 ## AntiVPN
 
