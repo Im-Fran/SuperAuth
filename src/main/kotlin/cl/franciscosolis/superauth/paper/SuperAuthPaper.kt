@@ -6,6 +6,7 @@ import cl.franciscosolis.simplecoreapi.paper.modules.files.yaml
 import cl.franciscosolis.simplecoreapi.modules.database.Database
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
 import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
+import cl.franciscosolis.simplecoreapi.paper.modules.tasks.TasksModule
 import cl.franciscosolis.superauth.auth.Administration
 import cl.franciscosolis.superauth.auth.AttemptLimiter
 import cl.franciscosolis.superauth.auth.PremiumRequests
@@ -18,6 +19,7 @@ import cl.franciscosolis.superauth.auth.openDatabase
 import org.bukkit.event.HandlerList
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.logging.Level
+import kotlin.time.Duration.Companion.seconds
 
 /** Backend side: authentication, captcha and user management. */
 class SuperAuthPaper : JavaPlugin() {
@@ -27,6 +29,9 @@ class SuperAuthPaper : JavaPlugin() {
     /** Survives a reload: nobody has to authenticate again because of it. */
     private val state = AuthState()
     private var commands: List<String> = emptyList()
+    /** Also the names commands had before a reload: someone may still type one, with their password. */
+    private val secretCommands = mutableSetOf<String>()
+    private val adminCommands = mutableSetOf<String>()
     private lateinit var config: YamlFile
     private lateinit var database: Database
     private lateinit var databaseType: String
@@ -74,6 +79,9 @@ class SuperAuthPaper : JavaPlugin() {
         listeners.forEach(HandlerList::unregisterAll)
         filter?.uninstall()
         (names - commands.toSet()).forEach { requireModule<CommandModule>().unregisterCommand(this, it) }
+        // Paper builds each client's commands off the main thread and can trip over the registrations
+        // above: send them again once they are done.
+        requireModule<TasksModule>().runLater(this, 1.seconds) { server.onlinePlayers.forEach { it.updateCommands() } }
     }
 
     private fun databaseSettings() = config.section("database")?.toMap()
@@ -88,8 +96,9 @@ class SuperAuthPaper : JavaPlugin() {
         val service = AuthService(users, AttemptLimiter(database, settings.limits), sessions, settings.passwordLength)
         val auth = PaperAuth(this, service, state, settings, Messages(this, settings.language), database)
         // Before the commands exist, so that no password is ever logged.
-        val secret = listOf(settings.register, settings.login, settings.changePassword, settings.pin).flatMap { it.all }.toSet()
-        logFilter = LogFilter(secret, admin = settings.admin.all.toSet()).also { it.install() }
+        listOf(settings.register, settings.login, settings.changePassword, settings.pin).forEach { secretCommands += it.all }
+        adminCommands += settings.admin.all
+        logFilter = LogFilter(secretCommands.toSet(), admin = adminCommands.toSet()).also { it.install() }
         val pinMenu = PinMenu(auth)
         server.pluginManager.registerEvents(pinMenu, this)
         val captcha = CaptchaPrompt(auth, pinMenu).also { this.captcha = it }
