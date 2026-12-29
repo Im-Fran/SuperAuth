@@ -5,6 +5,7 @@ import cl.franciscosolis.superauth.auth.Reply
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.changePremium
 import cl.franciscosolis.simplecoreapi.modules.database.Database
+import com.destroystokyo.paper.profile.ProfileProperty
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -28,24 +29,32 @@ class PremiumLogin(
     /** Called off the thread of the connection; a pending request counts only once. */
     fun mustVerify(name: String, ip: String): CompletableFuture<Boolean> =
         if (!auth.settings.premiumAutologin) CompletableFuture.completedFuture(false)
-        else database.async { users.find(name)?.let { it.premium || requests.consume(name, ip) } == true }
+        else database.async {
+            val user = users.find(name) ?: return@async false
+            if (user.premium) return@async true
+            requests.consume(name, ip).also { if (it) verified.asked(name, ip) }
+        }
 
     // First: everyone else has to see the UUID the player keeps.
     @EventHandler(priority = EventPriority.LOWEST)
     fun onPreLogin(event: AsyncPlayerPreLoginEvent) {
-        val mojang = verified.arrived(event.name, event.address, event.uniqueId) ?: return
+        val mojang = event.uniqueId
+        val proof = verified.prove(mojang) ?: return
         runCatching {
             val user = users.find(event.name)
-            when (user?.premiumUuid) {
-                null -> if (user != null) users.setPremium(user.name, mojang)
-                mojang -> Unit
-                // The name belongs to another Mojang account now.
-                else -> return refuse(event, "kick.premium-mismatch")
+            if (user != null) {
+                when (binding(user.premiumUuid, mojang) { verified.takeAsked(user.name, event.address.hostAddress) }) {
+                    Binding.BIND -> users.setPremium(user.name, mojang)
+                    Binding.KEEP -> Unit
+                    // Not asked for, or the name belongs to another Mojang account now.
+                    Binding.REFUSE -> return refuse(event, "kick.premium-mismatch")
+                }
             }
             // Their own UUID stays: inventory, permissions and everything else hang from it.
             val offline = UUID.nameUUIDFromBytes("OfflinePlayer:${event.name}".toByteArray())
             val profile = Bukkit.createProfile(offline, event.name)
             profile.setProperties(event.playerProfile.properties)
+            profile.setProperty(ProfileProperty(PROOF_PROPERTY, proof))
             event.playerProfile = profile
         }.onFailure {
             auth.plugin.logger.log(Level.SEVERE, "Could not check ${event.name}", it)

@@ -126,7 +126,8 @@ class ConnectionListener(
         val ip = player.ip
         val uuid = player.uniqueId
         // Without a proxy their UUID is the offline one, and Mojang's was noted on the way in.
-        val mojang = verified.take(name, player.address!!.address) ?: uuid
+        val proof = player.playerProfile.properties.find { it.name == PROOF_PROPERTY }?.value
+        val mojang = verified.take(proof) ?: uuid
         val turn = auth.state.newTurn(uuid)
         val resumable = resume && mayResume(player.address!!.address, player.isOp || auth.ops.isSuspended(uuid))
         // Before anything else can happen: they may not be who they say.

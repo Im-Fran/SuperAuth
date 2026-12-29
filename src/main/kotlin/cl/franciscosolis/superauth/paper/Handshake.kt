@@ -1,11 +1,13 @@
 package cl.franciscosolis.superauth.paper
 
+import cl.franciscosolis.superauth.auth.isValidName
 import io.netty.channel.Channel
 import io.netty.channel.ChannelHandlerContext
 import io.netty.channel.ChannelInboundHandlerAdapter
 import net.kyori.adventure.key.Key
 import java.lang.reflect.Field
 import java.lang.reflect.Proxy
+import java.net.InetSocketAddress
 import java.security.KeyPair
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -40,6 +42,7 @@ class Handshake(
 
     private val connectionClass = Class.forName("net.minecraft.network.Connection")
     private val packetListener = connectionClass.getMethod("getPacketListener")
+    private val remoteAddress = connectionClass.getMethod("getRemoteAddress")
     private val send = connectionClass.getMethod("send", Class.forName("$PROTOCOL.Packet"))
 
     private val loginClass = Class.forName("net.minecraft.server.network.ServerLoginPacketListenerImpl")
@@ -79,19 +82,35 @@ class Handshake(
     /** Sees the first packet of a login, and leaves. */
     private inner class Hello : ChannelInboundHandlerAdapter() {
 
+        /** Only touched on the thread of the connection. */
+        private var greeted = false
+
         override fun channelRead(context: ChannelHandlerContext, message: Any) {
             if (!helloClass.isInstance(message)) {
                 context.fireChannelRead(message)
                 return
             }
+            // One lookup per connection: a client greets once.
+            if (greeted) {
+                context.close()
+                return
+            }
+            greeted = true
             val name = helloName.invoke(message) as String
-            val ip = (context.channel().remoteAddress() as? java.net.InetSocketAddress)?.address?.hostAddress.orEmpty()
+            // No account can have such a name: the server refuses it, without asking the database.
+            if (!isValidName(name)) {
+                context.fireChannelRead(message)
+                context.pipeline().remove(this)
+                return
+            }
+            val address = remoteAddress.invoke(context.pipeline().get(PACKET_HANDLER)) as? InetSocketAddress
+            val ip = address?.address?.hostAddress.orEmpty()
             val asked = runCatching { mustVerify(name, ip) }.getOrElse { CompletableFuture.failedFuture(it) }
             // Back on the thread of the connection, after the database has answered.
             asked.whenCompleteAsync({ verify, error ->
                 runCatching {
-                    // Not knowing, the login goes on as any other: without the proof there is no autologin.
-                    if (error != null) logger.log(Level.WARNING, "Could not tell whether to verify $name", error)
+                    // Not knowing whether to verify them, they do not get in.
+                    if (error != null) throw error
                     if (verify != true || !request(context, name, helloId.invoke(message) as UUID)) {
                         context.fireChannelRead(message)
                     }
@@ -108,8 +127,6 @@ class Handshake(
             val connection = context.pipeline().get(PACKET_HANDLER)
             val login = packetListener.invoke(connection)
             if (!loginClass.isInstance(login) || (state.get(login) as Enum<*>).name != "HELLO") return false
-            // The server's own check of names, which it skips on a packet it never sees.
-            if (name.length > 16 || name.any { it <= ' ' || it >= '\u007f' }) return false
             val keys = keyPair.invoke(server.get(login)) as KeyPair
             requestedName.set(login, name)
             requestedId.set(login, id)

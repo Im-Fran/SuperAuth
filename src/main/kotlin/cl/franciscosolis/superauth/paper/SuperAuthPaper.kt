@@ -82,8 +82,9 @@ class SuperAuthPaper : JavaPlugin() {
             requireModule<PlaceholderModule>().register(this, "superauth") { player, params ->
                 player?.let { placeholder(state, it.uniqueId, params) }
             }
-            start()
+            // First: what listens for verified logins is only registered if there can be any.
             installHandshake()
+            start()
         }.onFailure(::shutdown)
     }
 
@@ -175,7 +176,9 @@ class SuperAuthPaper : JavaPlugin() {
         val requests = PremiumRequests(database)
         val administration = Administration(users, sessions, requests)
         val premium = PremiumLogin(auth, database, users, requests, verified).also { this.premium = it }
-        server.pluginManager.registerEvents(premium, this)
+        // Only where this plugin does the verifying: behind a proxy or in online mode every UUID looks
+        // verified, and none of them may be bound or rewritten here.
+        if (handshake != null) server.pluginManager.registerEvents(premium, this)
         // Behind a proxy these are its commands.
         val premiumCommands = if (settings.premiumAutologin && !server.serverConfig.isProxyEnabled && !server.onlineMode) {
             listOf("premium" to true, "cracked" to false)
