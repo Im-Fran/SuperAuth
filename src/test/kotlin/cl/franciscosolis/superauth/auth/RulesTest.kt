@@ -120,3 +120,13 @@ class AdminPasswordInChatTest {
         kotlin.test.assertFalse(typed("superauth is great"))
     }
 }
+
+class NameTest {
+
+    // MySQL takes "Ówner" for "Owner": a name that is not one must not reach the database.
+    @Test
+    fun `accepts only minecraft names`() {
+        kotlin.test.assertTrue(isValidName("Owner_1"))
+        listOf("Ówner", "Owner ", "ab", "a".repeat(17)).forEach { kotlin.test.assertFalse(isValidName(it), it) }
+    }
+}

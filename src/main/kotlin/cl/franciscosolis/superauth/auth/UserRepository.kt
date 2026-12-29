@@ -15,6 +15,8 @@ data class User(
     /** The Mojang account that was verified as the owner, or `null` outside premium mode. */
     val premiumUuid: UUID? = null,
     val lastIp: String? = null,
+    /** Had an administration permission the last time they played. */
+    val staff: Boolean = false,
 ) {
     val premium: Boolean get() = premiumUuid != null
 }
@@ -36,28 +38,30 @@ class UserRepository(private val database: Database) {
                     "premium BOOLEAN NOT NULL DEFAULT FALSE, " + // Unused: see premium_uuid.
                     "last_ip VARCHAR(45))",
                 "ALTER TABLE superauth_users ADD COLUMN premium_uuid VARCHAR(36)",
+                "ALTER TABLE superauth_users ADD COLUMN staff BOOLEAN NOT NULL DEFAULT FALSE",
             ),
             namespace = "superauth",
         )
     }
 
     fun find(name: String): User? = database.query(
-        "SELECT name, password_hash, auth_method, premium_uuid, last_ip FROM superauth_users WHERE name_key = ?",
+        "SELECT name, password_hash, auth_method, premium_uuid, last_ip, staff FROM superauth_users WHERE name_key = ?",
         key(name),
         map = ::read,
     ).firstOrNull()
 
     /** Every account, by name. */
     fun all(): List<User> = database.query(
-        "SELECT name, password_hash, auth_method, premium_uuid, last_ip FROM superauth_users ORDER BY name_key",
+        "SELECT name, password_hash, auth_method, premium_uuid, last_ip, staff FROM superauth_users ORDER BY name_key",
         map = ::read,
     )
 
     /** @return `false` if there already is an account with that name. */
     fun create(user: User): Boolean = runCatching {
         database.update(
-            "INSERT INTO superauth_users (name_key, name, password_hash, auth_method, premium_uuid, last_ip) VALUES (?, ?, ?, ?, ?, ?)",
-            key(user.name), user.name, user.passwordHash, user.method.name, user.premiumUuid?.toString(), user.lastIp,
+            "INSERT INTO superauth_users (name_key, name, password_hash, auth_method, premium_uuid, last_ip, staff) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            key(user.name), user.name, user.passwordHash, user.method.name, user.premiumUuid?.toString(), user.lastIp, user.staff,
         )
     }.map { true }.getOrElse { if (find(user.name) == null) throw it else false }
 
@@ -81,6 +85,10 @@ class UserRepository(private val database: Database) {
         database.update("UPDATE superauth_users SET premium_uuid = ?, name = ? WHERE name_key = ?", uuid?.toString(), name, key(name))
     }
 
+    fun setStaff(name: String, staff: Boolean) {
+        database.update("UPDATE superauth_users SET staff = ? WHERE name_key = ?", staff, key(name))
+    }
+
     /** @return `true` if there was such an account. */
     fun delete(name: String): Boolean =
         database.update("DELETE FROM superauth_users WHERE name_key = ?", key(name)) > 0
@@ -93,5 +101,6 @@ class UserRepository(private val database: Database) {
         method = AuthMethod.valueOf(row.getString(3)),
         premiumUuid = row.getString(4)?.let(UUID::fromString),
         lastIp = row.getString(5),
+        staff = row.getBoolean(6),
     )
 }

@@ -63,7 +63,7 @@ Configuración del proxy (`config.yml`):
 | `/superauth reload` | `reload` | Relee configuración y textos sin desconectar a nadie |
 | `/superauth migrate <sqlite\|mysql>` | `migrate` | Copia las cuentas a la otra base, sin pisar las que existan |
 
-Los operadores tienen todos (`superauth.admin.*`). Sobre la cuenta de un operador o de alguien con permisos de administración solo pueden actuar un operador o la consola. Los permisos de quien no está conectado no se conocen: ahí solo se protege a los operadores.
+Los operadores tienen todos (`superauth.admin.*`). Sobre la cuenta de un operador o de alguien con permisos de administración solo pueden actuar un operador o la consola. De quien está desconectado se usa lo que tenía la última vez que jugó: un permiso recién dado no protege hasta que la persona entre una vez.
 
 `reload` no cambia de base de datos: para eso hay que reiniciar. Para migrar, escribe los datos de la otra base en `database.*`, ejecuta `reload` y `migrate`, cambia `database.type` y reinicia.
 

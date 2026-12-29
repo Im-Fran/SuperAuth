@@ -30,7 +30,14 @@ class PaperAuth(
 
     fun authenticate(player: Player) {
         state.authenticate(player.uniqueId)
+        rememberStaff(player)
         tellProxy(player, attempts = PROXY_ATTEMPTS)
+    }
+
+    fun rememberStaff(player: Player) {
+        val name = player.name
+        val staff = AdminAction.entries.any { player.hasPermission(it.permission) }
+        background { setStaff(name, staff) }
     }
 
     // The proxy announces the channel shortly after the player joins, and a server without a proxy

@@ -73,4 +73,17 @@ class AdministrationTest {
         assertEquals(users.find("ana"), target.find("ana"))
         assertEquals("kept", target.find("fran")!!.passwordHash)
     }
+
+    // Protects offline administrators, whose permissions cannot be asked for.
+    @Test
+    fun `remembers who is staff, also in a copy`() {
+        users.setStaff("fran", true)
+        val other = File(folder, "staff").apply { mkdirs() }
+        val target = UserRepository(testDatabase(other))
+        copyUsers(users, target)
+
+        assertTrue(target.find("Fran")!!.staff)
+        users.setStaff("Fran", false)
+        assertFalse(users.find("fran")!!.staff)
+    }
 }

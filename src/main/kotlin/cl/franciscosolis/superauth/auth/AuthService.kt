@@ -29,6 +29,8 @@ class AuthService(
 
     fun users(): List<User> = users.all()
 
+    fun setStaff(name: String, staff: Boolean) = users.setStaff(name, staff)
+
     fun register(
         name: String,
         password: String,

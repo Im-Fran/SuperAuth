@@ -1,6 +1,6 @@
 # Fase 5: pruebas
 
-2026-12-28. `./gradlew build`: 78 pruebas, 0 fallos.
+2026-12-28. `./gradlew build`: 80 pruebas, 0 fallos.
 
 Paper 26.3 con SQLite y un bot de protocolo; MariaDB 11 como destino de `migrate`.
 
@@ -20,7 +20,7 @@ Paper 26.3 con SQLite y un bot de protocolo; MariaDB 11 como destino de `migrate
 
 **Encontrado y corregido:**
 - Cambiar la clave ajena no expulsaba a quien ya estaba dentro (revisión de seguridad del commit).
-- Alguien con un solo permiso podía actuar sobre un operador (revisión de seguridad).
+- Alguien con un solo permiso podía actuar sobre un operador, sobre un administrador desconectado o, en MySQL, escribiendo su nombre con acentos (revisiones de seguridad).
 - `superauth setpassword` sin barra y con más palabras se publicaba en el chat (revisión de seguridad).
 - Tras renombrar `login` con `reload`, `/login <clave>` quedaba en el log.
 - Al recargar con jugadores conectados, Paper registraba una `ConcurrentModificationException` al enviar los comandos. Tras reenviarlos un segundo después no volvió a salir en una repetición; al ser una carrera, puede reaparecer.

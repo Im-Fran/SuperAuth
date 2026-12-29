@@ -10,9 +10,11 @@ private const val NAMESPACE = "superauth:"
 private const val SHORTEST_GUESS = 6
 private val WHITESPACE = Regex("\\s+")
 
+fun isValidName(name: String): Boolean = NAME.matches(name)
+
 /** Why a connection as [name] must not get in, or `null` if it may. */
 fun refuseJoin(name: String, online: Collection<String>, registeredName: String?): JoinRefusal? = when {
-    !NAME.matches(name) -> JoinRefusal.BAD_NAME
+    !isValidName(name) -> JoinRefusal.BAD_NAME
     online.any { it.equals(name, ignoreCase = true) } -> JoinRefusal.ALREADY_ONLINE
     registeredName != null && registeredName != name -> JoinRefusal.WRONG_CASE
     else -> null

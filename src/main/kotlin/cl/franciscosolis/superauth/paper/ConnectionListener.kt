@@ -57,6 +57,8 @@ class ConnectionListener(
             val name = player.name
             val ip = player.ip
             auth.background { disconnect(name, ip) }
+            // A permission may have been given while they played.
+            auth.rememberStaff(player)
         }
         auth.state.forget(player.uniqueId)
         captcha.cancel(player)
