@@ -6,7 +6,7 @@ Amplía el [diseño de SuperAuth](2026-12-28-superauth-design.md). Lo marcado **
 Se aplica en el prelogin, en el proxy si lo hay y si no en Paper (como el AntiVPN, y antes que él).
 
 - **Activación:** `/superauth attack on|off|auto` (permiso `superauth.admin.attack`). `auto`, el inicial, lo enciende al llegar a `attack.auto.connections-per-minute` (60) y lo apaga `attack.auto.minutes` (10) después de la última vez **(mi decisión: los valores)**. El modo se guarda en la base, para que el proxy lo lea.
-- **Quién entra:** solo cuentas con al menos `attack.min-playtime-minutes` (30) de juego. El tiempo es la estadística del servidor, que se guarda en la base al entrar y salir **(mi decisión)**.
+- **Quién entra:** solo cuentas con al menos `attack.min-playtime-minutes` (30) de juego. El tiempo es la estadística del servidor, que se guarda en la base al entrar y salir; el proxy suma además el tiempo conectado ya identificado **(mi decisión)**.
 - **Límites por rango** (/24, /64): `attack.range.max-online` (3) y `attack.range.max-per-minute` (5).
 - **Fila:** quien no cabe recibe su posición y conserva el turno si reintenta antes de `attack.queue-seconds` (60).
 

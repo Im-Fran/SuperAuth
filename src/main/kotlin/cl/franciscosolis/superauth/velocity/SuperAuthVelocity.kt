@@ -20,6 +20,7 @@ import cl.franciscosolis.superauth.auth.openDatabase
 import cl.franciscosolis.superauth.proxy.PROXY_TEXTS
 import cl.franciscosolis.superauth.proxy.ProxyAuth
 import cl.franciscosolis.superauth.proxy.ProxySettings
+import cl.franciscosolis.superauth.proxy.authServerProblem
 import com.google.inject.Inject
 import com.velocitypowered.api.command.CommandSource
 import com.velocitypowered.api.event.EventTask
@@ -70,12 +71,9 @@ class SuperAuthVelocity @Inject constructor(
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
         gate = AttackGate(settings.attack, AttackModeStore(database)::get)
         translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language)
-        settings.authServer?.let {
-            if (server.getServer(it).isEmpty) logger.error("auth-server \"{}\" is not a server of this proxy: nobody can join", it)
-        }
+        authServerProblem(settings.authServer, server.allServers.map { it.serverInfo.name })?.let { error(it) }
         requireModule<MessagingModule>().listen(this, "auth") { source, _ ->
-            val only = settings.authServer
-            if (only == null || source.serverInfo.name == only) auth.authenticate(source.player)
+            if (source.serverInfo.name == settings.authServer) auth.authenticate(source.player)
         }
         listOf("premium" to true, "cracked" to false).forEach { (name, premium) ->
             requireModule<CommandModule>().registerCommand(this, name) { source, args -> change(source, name, premium, args) }
@@ -101,7 +99,12 @@ class SuperAuthVelocity @Inject constructor(
             event.result = PreLoginEvent.PreLoginComponentResult.denied(text(null, "kick.vpn"))
             return@async
         }
-        runCatching { auth.preLogin(event.username, address.hostAddress) }
+        runCatching {
+            server.getPlayer(event.username).ifPresent { holder ->
+                if (auth.mayEvict(holder, event.username, address.hostAddress)) holder.disconnect(text(holder, "kick.replaced"))
+            }
+            auth.preLogin(event.username, address.hostAddress)
+        }
             .onSuccess { if (it) event.result = PreLoginEvent.PreLoginComponentResult.forceOnlineMode() }
             .onFailure {
                 logger.error("Could not check {}", event.username, it)
@@ -120,8 +123,12 @@ class SuperAuthVelocity @Inject constructor(
 
     @Subscribe
     fun onDisconnect(event: DisconnectEvent) {
-        auth.forget(event.player)
-        gate.left(event.player.username)
+        val name = event.player.username
+        gate.left(name)
+        val played = auth.forget(event.player) ?: return
+        database.async { auth.played(name, played) }.whenComplete { _, error ->
+            if (error != null) logger.error("Could not save the time played by {}", name, error)
+        }
     }
 
     @Subscribe(priority = LAST)
@@ -133,8 +140,7 @@ class SuperAuthVelocity @Inject constructor(
     @Subscribe(priority = LAST)
     fun onPreConnect(event: ServerPreConnectEvent) {
         val target = event.result.server.getOrNull() ?: return
-        val current = event.player.currentServer.getOrNull()?.serverInfo?.name
-        if (!auth.mayConnect(event.player, current, target.serverInfo.name, settings.authServer)) {
+        if (!auth.mayConnect(event.player, target.serverInfo.name, settings.authServer)) {
             event.result = ServerPreConnectEvent.ServerResult.denied()
         }
     }

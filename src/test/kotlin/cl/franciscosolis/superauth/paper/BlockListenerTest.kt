@@ -1,6 +1,9 @@
 package cl.franciscosolis.superauth.paper
 
+import org.bukkit.GameMode
 import org.bukkit.Material
+import org.bukkit.event.player.PlayerGameModeChangeEvent
+import org.bukkit.event.player.PlayerTeleportEvent
 import org.bukkit.entity.AbstractArrow
 import org.bukkit.event.player.AsyncPlayerChatEvent
 import org.bukkit.event.player.PlayerPickupArrowEvent
@@ -60,6 +63,22 @@ class BlockListenerTest {
     private fun broke() = BlockBreakEvent(player.location.block, player)
     private fun dropped() = PlayerDropItemEvent(player, player.world.dropItem(player.location, ItemStack(Material.STONE)))
     private fun command(line: String) = PlayerCommandPreprocessEvent(player, line)
+
+    @Test
+    fun `no game mode switcher or spectator teleport before authenticating`() {
+        fun switch(cause: PlayerGameModeChangeEvent.Cause) = PlayerGameModeChangeEvent(player, GameMode.CREATIVE, cause, null)
+        fun teleport(cause: PlayerTeleportEvent.TeleportCause) =
+            PlayerTeleportEvent(player, player.location, player.location.add(9.0, 0.0, 0.0), cause)
+
+        assertTrue(cancelled(switch(PlayerGameModeChangeEvent.Cause.GAMEMODE_SWITCHER)))
+        assertTrue(cancelled(teleport(PlayerTeleportEvent.TeleportCause.SPECTATE)))
+        // Plugins still move them and set their mode.
+        assertFalse(cancelled(switch(PlayerGameModeChangeEvent.Cause.PLUGIN)))
+        assertFalse(cancelled(teleport(PlayerTeleportEvent.TeleportCause.PLUGIN)))
+        state.authenticate(player.uniqueId)
+        assertFalse(cancelled(switch(PlayerGameModeChangeEvent.Cause.GAMEMODE_SWITCHER)))
+        assertFalse(cancelled(teleport(PlayerTeleportEvent.TeleportCause.SPECTATE)))
+    }
 
     @Test
     fun `keeps a captcha map in the hand whatever is configured`() {

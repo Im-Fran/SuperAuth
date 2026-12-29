@@ -34,6 +34,7 @@ class SuperAuthPaper : JavaPlugin() {
     private var users: UserRepository? = null
     private var extensions: Extensions? = null
     private lateinit var scripts: ScriptStore
+    private lateinit var ops: OpGuard
     /** Survives a reload: nobody has to authenticate again because of it. */
     private val state = AuthState()
     private var commands: List<String> = emptyList()
@@ -48,6 +49,7 @@ class SuperAuthPaper : JavaPlugin() {
         // Before the server saves them: nobody keeps the captcha map.
         captcha?.let { server.onlinePlayers.forEach(it::cancel) }
         recordPlaytimes()
+        if (::ops.isInitialized) ops.restoreAll()
         logFilter?.uninstall()
     }
 
@@ -58,6 +60,7 @@ class SuperAuthPaper : JavaPlugin() {
             databaseType = config.getString("database.type").orEmpty().lowercase()
             database = openDatabase(this, config, dataFolder)
             server.messenger.registerOutgoingPluginChannel(this, "BungeeCord")
+            ops = OpGuard(File(dataFolder, "suspended-ops.txt")).also { it.restoreAll() }
             scripts = ScriptStore(File(dataFolder, "scripts"), logger::warning)
             requireModule<PlaceholderModule>().register(this, "superauth") { player, params ->
                 player?.let { placeholder(state, it.uniqueId, params) }
@@ -118,7 +121,7 @@ class SuperAuthPaper : JavaPlugin() {
         val attackMode = AttackModeStore(database)
         val sessions = SessionStore(database, settings.session)
         val service = AuthService(users, AttemptLimiter(database, settings.limits), sessions, settings.passwordLength)
-        val auth = PaperAuth(this, service, state, settings, Messages(this, settings.language), database, scripts)
+        val auth = PaperAuth(this, service, state, settings, Messages(this, settings.language), database, scripts, ops)
         extensions?.stop()
         extensions = auth.extensions
         // Before the commands exist, so that no password is ever logged.

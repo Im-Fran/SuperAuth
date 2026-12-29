@@ -26,9 +26,10 @@ enum class AdminAction {
  *
  * Permissions are only known of who is online: see [AdminActions] for the rest.
  */
-fun isProtectedFrom(sender: CommandSender, name: String): Boolean {
+fun isProtectedFrom(sender: CommandSender, name: String, suspendedOps: Collection<String> = emptyList()): Boolean {
     if (sender !is Player || sender.isOp || sender.name.equals(name, ignoreCase = true)) return false
     if (Bukkit.getOperators().any { it.name.equals(name, ignoreCase = true) }) return true
+    if (suspendedOps.any { it.equals(name, ignoreCase = true) }) return true
     val online = Bukkit.getPlayerExact(name) ?: return false
     return AdminAction.entries.any { online.hasPermission(it.permission) }
 }
@@ -68,7 +69,7 @@ class AdminActions(
         if (!allowed(sender, action)) return
         // MySQL compares names loosely: nothing but a real name may reach it.
         if (!isValidName(name)) return say(sender, "error.no-account")
-        if (isProtectedFrom(sender, name)) return say(sender, "error.protected")
+        if (isProtectedFrom(sender, name, auth.ops.names())) return say(sender, "error.protected")
         val trusted = sender !is Player || sender.isOp || sender.name.equals(name, ignoreCase = true)
         auth.global(sender, {
             java.util.Optional.ofNullable(if (!trusted && find(name)?.staff == true) null else work())

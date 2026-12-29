@@ -15,6 +15,7 @@ fun databaseDefaults(type: String): Map<String, Any> = mapOf(
     "database.name" to "superauth",
     "database.username" to "superauth",
     "database.password" to "",
+    "database.ssl-mode" to "",
 )
 
 fun openDatabase(
@@ -29,14 +30,21 @@ fun openDatabase(
         "sqlite" -> databases.sqlite(owner, File(dataFolder, "users.db"))
         "mysql" -> databases.mysql(
             owner,
-            MySqlConfig(
+            mySqlConfig(
                 host = config.getString("database.host", "localhost")!!,
                 port = config.getInt("database.port", 3306),
                 database = config.getString("database.name", "superauth")!!,
                 username = config.getString("database.username", "superauth")!!,
                 password = config.getString("database.password", "")!!,
+                sslMode = config.getString("database.ssl-mode", "")!!,
             ),
         )
         else -> error("database.type must be sqlite or mysql, not $type")
     }
+}
+
+/** Without [sslMode] the library decides: none on this machine, a verified certificate anywhere else. */
+fun mySqlConfig(host: String, port: Int, database: String, username: String, password: String, sslMode: String): MySqlConfig {
+    val config = MySqlConfig(host = host, port = port, database = database, username = username, password = password)
+    return if (sslMode.isBlank()) config else config.copy(sslMode = sslMode.trim().lowercase())
 }

@@ -11,7 +11,7 @@ import java.util.Locale
 class ProxySettings(config: YamlFile) {
 
     val language: Locale = Locale.forLanguageTag(config.getString("language", "es")!!)
-    /** The server players stay on until they authenticate, or `null` for the first one they get to. */
+    /** The server players stay on until they authenticate. The proxy does not start without it. */
     val authServer: String? = config.getString("auth-server", "")!!.ifBlank { null }
     val requirePermission: Boolean = config.getBoolean("premium.require-permission", false)
     val attack = attackLimits(config)
@@ -23,6 +23,16 @@ class ProxySettings(config: YamlFile) {
             "premium.require-permission" to false,
         )
     }
+}
+
+/**
+ * Why a proxy cannot start with [authServer], or `null`. Without one, who is kicked from the server
+ * that authenticates, or has another as their last one, would play there without a password.
+ */
+fun authServerProblem(authServer: String?, servers: Collection<String>): String? = when {
+    authServer == null -> "Set auth-server in config.yml to the server where players authenticate"
+    authServer !in servers -> "auth-server \"$authServer\" is not a server of this proxy"
+    else -> null
 }
 
 val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
@@ -42,6 +52,7 @@ val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
         "proxy.failed" to "<red>Something went wrong. Try again later.",
         "kick.unavailable" to "<red>Authentication is unavailable. Try again later.",
         "kick.vpn" to "<red>You cannot join through a VPN, a proxy or Tor.",
+        "kick.replaced" to "<red>The owner of this account joined.",
         "kick.attack-unknown" to "<red>The server is under attack: only players who already have played can join.",
         "kick.attack-queue" to "<yellow>Queue: you are number {position}. Join again within {seconds} seconds to keep your turn.",
     ),
@@ -61,6 +72,7 @@ val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
         "proxy.failed" to "<red>Algo falló. Inténtalo más tarde.",
         "kick.unavailable" to "<red>La autenticación no está disponible. Inténtalo más tarde.",
         "kick.vpn" to "<red>No puedes entrar con una VPN, un proxy o Tor.",
+        "kick.replaced" to "<red>El dueño de esta cuenta ha entrado.",
         "kick.attack-unknown" to "<red>El servidor está bajo ataque: solo entran jugadores que ya hayan jugado.",
         "kick.attack-queue" to "<yellow>Fila: eres el número {position}. Vuelve a entrar antes de {seconds} segundos para conservar tu turno.",
     ),

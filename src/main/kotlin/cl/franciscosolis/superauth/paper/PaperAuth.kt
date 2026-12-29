@@ -31,6 +31,7 @@ class PaperAuth(
     val messages: Messages,
     private val database: Database,
     val scripts: ScriptStore,
+    val ops: OpGuard,
 ) {
 
     val tasks = requireModule<TasksModule>()
@@ -43,6 +44,7 @@ class PaperAuth(
     fun authenticate(player: Player, reason: LoginReason?) {
         if (state.isAuthenticated(player.uniqueId)) return
         state.authenticate(player.uniqueId)
+        ops.restore(player)
         rememberStaff(player)
         tellProxy(player, attempts = PROXY_ATTEMPTS)
         val name = player.name

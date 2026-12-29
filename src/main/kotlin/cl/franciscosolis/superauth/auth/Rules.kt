@@ -20,6 +20,13 @@ fun refuseJoin(name: String, online: Collection<String>, registeredName: String?
     else -> null
 }
 
+/**
+ * Whether a connection from [address] may throw out who holds its name. Only the last address of
+ * the account can, and nobody who authenticated: otherwise sitting on a name would keep its owner out.
+ */
+fun mayEvict(holderAuthenticated: Boolean, address: String, lastIp: String?): Boolean =
+    !holderAuthenticated && address == lastIp
+
 /** Whether the command line [message] runs one of the [allowed] commands, compared by its exact name. */
 fun isAllowedCommand(message: String, allowed: Set<String>): Boolean {
     if (!message.startsWith('/')) return false

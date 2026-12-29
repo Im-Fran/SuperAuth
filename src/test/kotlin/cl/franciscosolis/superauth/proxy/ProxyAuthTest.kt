@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 class ProxyAuthTest {
 
@@ -103,13 +104,46 @@ class ProxyAuthTest {
 
     @Test
     fun `holds unauthenticated players where they are`() {
-        assertTrue(proxy.mayConnect(connection, current = null, target = "lobby", authServer = null))
-        assertFalse(proxy.mayConnect(connection, current = null, target = "lobby", authServer = "auth"))
-        assertTrue(proxy.mayConnect(connection, current = null, target = "auth", authServer = "auth"))
-        assertFalse(proxy.mayConnect(connection, current = "auth", target = "lobby", authServer = "auth"))
-        assertFalse(proxy.mayConnect(connection, current = "lobby", target = "games", authServer = null))
+        assertFalse(proxy.mayConnect(connection, target = "lobby", authServer = "auth"))
+        assertTrue(proxy.mayConnect(connection, target = "auth", authServer = "auth"))
+        assertFalse(proxy.mayConnect(connection, target = "lobby", authServer = "auth"))
+        // Kicked or without a last server, they still only reach the authentication server.
+        assertFalse(proxy.mayConnect(connection, target = "survival", authServer = "auth"))
         proxy.authenticate(connection)
-        assertTrue(proxy.mayConnect(connection, current = "auth", target = "lobby", authServer = "auth"))
+        assertTrue(proxy.mayConnect(connection, target = "lobby", authServer = "auth"))
+    }
+
+    @Test
+    fun `a proxy does not start without its authentication server`() {
+        assertTrue(authServerProblem(null, listOf("auth")) != null)
+        assertTrue(authServerProblem("atuh", listOf("auth")) != null)
+        assertEquals(null, authServerProblem("auth", listOf("auth", "lobby")))
+    }
+
+    @Test
+    fun `adds up the time played while authenticated`() {
+        val time = kotlin.time.TestTimeSource()
+        val proxy = ProxyAuth(users, PremiumRequests(testDatabase(folder), clock = { now }), time)
+        assertEquals(null, proxy.forget(connection))
+        proxy.authenticate(connection)
+        time += 20.minutes
+        // Every server they visit says so again.
+        proxy.authenticate(connection)
+        time += 5.minutes
+        proxy.played("fran", proxy.forget(connection)!!)
+        proxy.played("fran", 10.minutes)
+
+        assertEquals(35.minutes, users.find("fran")!!.playtime)
+    }
+
+    @Test
+    fun `the owner takes their name back from who did not authenticate`() {
+        users.updateLastIp("fran", "hash", "a")
+        assertTrue(proxy.mayEvict(connection, "Fran", "a"))
+        assertFalse(proxy.mayEvict(connection, "fran", "b"))
+        assertFalse(proxy.mayEvict(connection, "stranger", "a"))
+        proxy.authenticate(connection)
+        assertFalse(proxy.mayEvict(connection, "fran", "a"))
     }
 
     // BungeeCord compares its players by name.

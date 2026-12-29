@@ -28,6 +28,8 @@ import org.bukkit.event.player.PlayerBucketEmptyEvent
 import org.bukkit.event.player.PlayerBucketFillEvent
 import org.bukkit.event.player.PlayerCommandPreprocessEvent
 import org.bukkit.event.player.PlayerDropItemEvent
+import org.bukkit.event.player.PlayerGameModeChangeEvent
+import org.bukkit.event.player.PlayerTeleportEvent
 import org.bukkit.event.player.PlayerInteractAtEntityEvent
 import org.bukkit.event.player.PlayerInteractEntityEvent
 import org.bukkit.event.player.PlayerInteractEvent
@@ -97,6 +99,18 @@ class BlockListener(
             yaw = to.yaw
             pitch = to.pitch
         }
+    }
+
+    // Not configurable, like what follows: these reach further than walking, and some players have
+    // the permission for them without being operators.
+    @EventHandler(priority = LOWEST)
+    fun onGameModeSwitcher(event: PlayerGameModeChangeEvent) {
+        if (locked(event.player) && event.cause == PlayerGameModeChangeEvent.Cause.GAMEMODE_SWITCHER) event.isCancelled = true
+    }
+
+    @EventHandler(priority = LOWEST)
+    fun onSpectatorTeleport(event: PlayerTeleportEvent) {
+        if (locked(event.player) && event.cause == PlayerTeleportEvent.TeleportCause.SPECTATE) event.isCancelled = true
     }
 
     @EventHandler(priority = LOWEST)

@@ -7,6 +7,7 @@ import cl.franciscosolis.superauth.auth.JoinRefusal
 import cl.franciscosolis.superauth.auth.User
 import cl.franciscosolis.superauth.auth.Verdict
 import cl.franciscosolis.superauth.auth.isPremiumLogin
+import cl.franciscosolis.superauth.auth.mayEvict
 import cl.franciscosolis.superauth.auth.mayResume
 import cl.franciscosolis.superauth.auth.refuseJoin
 import cl.franciscosolis.superauth.paper.api.BeforeCaptchaEvent
@@ -57,7 +58,12 @@ class ConnectionListener(
     /** The message that says why [event] is refused and its values, or `null` to let them in. */
     private fun refusal(event: AsyncPlayerPreLoginEvent): Pair<String, Map<String, String>>? {
         val user = auth.service.find(event.name)
-        val name = refuseJoin(event.name, Bukkit.getOnlinePlayers().map { it.name }, user?.name)
+        // Who the server itself drops when the one let in here joins.
+        val holders = Bukkit.getOnlinePlayers().filterNot {
+            it.name.equals(event.name, ignoreCase = true) &&
+                mayEvict(auth.state.isAuthenticated(it.uniqueId), event.address.hostAddress, user?.lastIp)
+        }
+        val name = refuseJoin(event.name, holders.map { it.name }, user?.name)
         val simple = when {
             name == JoinRefusal.BAD_NAME -> "kick.bad-name"
             name == JoinRefusal.ALREADY_ONLINE -> "kick.already-online"
@@ -102,6 +108,7 @@ class ConnectionListener(
             auth.rememberStaff(player)
         }
         auth.state.forget(player.uniqueId)
+        auth.ops.restore(player)
         captcha.cancel(player)
         gate?.left(player.name)
     }
@@ -114,7 +121,9 @@ class ConnectionListener(
         val name = player.name
         val ip = player.ip
         val uuid = player.uniqueId
-        val resumable = resume && mayResume(player.address!!.address, player.isOp)
+        val resumable = resume && mayResume(player.address!!.address, player.isOp || auth.ops.isSuspended(uuid))
+        // Before anything else can happen: they may not be who they say.
+        auth.ops.suspend(player)
         auth.async(
             player,
             {

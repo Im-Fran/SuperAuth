@@ -4,12 +4,16 @@ import cl.franciscosolis.superauth.auth.AttackGate
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.Verdict
+import cl.franciscosolis.superauth.auth.mayEvict
 import java.net.InetAddress
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** The key of a message for the player, and whether they have to reconnect. */
 data class Reply(val key: String, val kick: Boolean = false)
@@ -19,7 +23,11 @@ data class Reply(val key: String, val kick: Boolean = false)
  * the proxy, so that nothing is inherited by whoever connects next with the same name. [preLogin],
  * [postLogin] and [change] block.
  */
-class ProxyAuth(private val users: UserRepository, private val requests: PremiumRequests) {
+class ProxyAuth(
+    private val users: UserRepository,
+    private val requests: PremiumRequests,
+    private val time: TimeSource = TimeSource.Monotonic,
+) {
 
     /** Why [gate] does not let [name] in: a message and its values, or `null`. Blocks. */
     fun underAttack(
@@ -35,7 +43,8 @@ class ProxyAuth(private val users: UserRepository, private val requests: Premium
             is Verdict.Queued -> "kick.attack-queue" to mapOf("position" to "${verdict.position}", "seconds" to "$queueSeconds")
         }
 
-    private val authenticated: MutableSet<Any> = Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap()))
+    /** Since when. */
+    private val authenticated: MutableMap<Any, TimeMark> = Collections.synchronizedMap(IdentityHashMap())
 
     /** Names Mojang is being asked about for the first time. */
     private val verifying: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -56,14 +65,23 @@ class ProxyAuth(private val users: UserRepository, private val requests: Premium
     }
 
     fun authenticate(connection: Any) {
-        authenticated += connection
+        authenticated.putIfAbsent(connection, time.markNow())
     }
 
     fun isAuthenticated(connection: Any): Boolean = connection in authenticated
 
-    fun forget(connection: Any) {
-        authenticated -= connection
-    }
+    /** @return how long it was authenticated, or `null` if it was not. */
+    fun forget(connection: Any): Duration? = authenticated.remove(connection)?.elapsedNow()
+
+    /**
+     * Adds [duration] to the time [name] has played: the server that authenticates them only counts
+     * the moment they spend there. Blocks.
+     */
+    fun played(name: String, duration: Duration) = users.addPlaytime(name, duration)
+
+    /** Whether who connects as [name] from [address] may throw out [holder], who has the name. Blocks. */
+    fun mayEvict(holder: Any, name: String, address: String): Boolean =
+        mayEvict(isAuthenticated(holder), address, users.find(name)?.lastIp)
 
     /** `/premium` and `/cracked`. */
     fun change(connection: Any, name: String, ip: String, premium: Boolean, confirmed: Boolean): Reply {
@@ -83,13 +101,9 @@ class ProxyAuth(private val users: UserRepository, private val requests: Premium
         }
     }
 
-    /**
-     * Whether [connection] may go to the server [target] from [current], `null` when joining. Until
-     * authenticated there is one server for it: [authServer], or else the first one it gets to.
-     */
-    fun mayConnect(connection: Any, current: String?, target: String, authServer: String?): Boolean =
-        isAuthenticated(connection) ||
-            if (authServer != null) target == authServer else current == null || current == target
+    /** Until authenticated [connection] only goes to [authServer]. */
+    fun mayConnect(connection: Any, target: String, authServer: String?): Boolean =
+        isAuthenticated(connection) || target == authServer
 
     private fun key(name: String) = name.lowercase(Locale.ROOT)
 }

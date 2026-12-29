@@ -103,6 +103,13 @@ class UserRepository(private val database: Database) {
         )
     }
 
+    fun addPlaytime(name: String, duration: Duration) {
+        database.update(
+            "UPDATE superauth_users SET playtime_seconds = playtime_seconds + ? WHERE name_key = ?",
+            duration.inWholeSeconds, key(name),
+        )
+    }
+
     /** @return `true` if there was such an account. */
     fun delete(name: String): Boolean =
         database.update("DELETE FROM superauth_users WHERE name_key = ?", key(name)) > 0

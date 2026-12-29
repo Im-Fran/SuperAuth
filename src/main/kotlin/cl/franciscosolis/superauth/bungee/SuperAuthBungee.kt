@@ -20,6 +20,7 @@ import cl.franciscosolis.superauth.auth.openDatabase
 import cl.franciscosolis.superauth.proxy.BUNGEE_TEXTS
 import cl.franciscosolis.superauth.proxy.ProxyAuth
 import cl.franciscosolis.superauth.proxy.ProxySettings
+import cl.franciscosolis.superauth.proxy.authServerProblem
 import net.md_5.bungee.api.CommandSender
 import net.md_5.bungee.api.chat.BaseComponent
 import net.md_5.bungee.api.connection.ProxiedPlayer
@@ -64,13 +65,10 @@ class SuperAuthBungee : Plugin(), Listener {
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
         gate = AttackGate(settings.attack, AttackModeStore(database)::get)
         translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language)
-        settings.authServer?.let {
-            if (proxy.getServerInfo(it) == null) logger.severe("auth-server \"$it\" is not a server of this proxy: nobody can join")
-        }
+        authServerProblem(settings.authServer, proxy.servers.keys)?.let { error(it) }
         proxy.pluginManager.registerListener(this, this)
         requireModule<MessagingModule>().listen(this, "auth") { player, source, _ ->
-            val only = settings.authServer
-            if (only == null || source.info.name == only) auth.authenticate(player)
+            if (source.info.name == settings.authServer) auth.authenticate(player)
         }
         listOf("premium" to true, "cracked" to false).forEach { (name, premium) ->
             requireModule<CommandModule>().registerCommand(this, name) { sender, args -> change(sender, name, premium, args) }
@@ -97,7 +95,14 @@ class SuperAuthBungee : Plugin(), Listener {
                 event.isCancelled = true
                 CompletableFuture.completedFuture(false)
             } else {
-                database.async { auth.preLogin(connection.name, address.hostAddress) }
+                database.async {
+                    proxy.getPlayer(connection.name)?.let { holder ->
+                        if (auth.mayEvict(holder, connection.name, address.hostAddress)) {
+                            holder.disconnect(text(holder, "kick.replaced"))
+                        }
+                    }
+                    auth.preLogin(connection.name, address.hostAddress)
+                }
             }
         }.whenComplete { online, error ->
             if (error != null) {
@@ -128,18 +133,21 @@ class SuperAuthBungee : Plugin(), Listener {
 
     @EventHandler
     fun onDisconnect(event: PlayerDisconnectEvent) {
-        auth.forget(event.player)
-        gate.left(event.player.name)
+        val name = event.player.name
+        gate.left(name)
+        val played = auth.forget(event.player) ?: return
+        database.async { auth.played(name, played) }.whenComplete { _, error ->
+            if (error != null) logger.log(Level.SEVERE, "Could not save the time played by $name", error)
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onConnect(event: ServerConnectEvent) {
         if (event.isCancelled) return
         val player = event.player
-        val current = player.server?.info?.name
         val only = settings.authServer
-        if (current == null && only != null && !auth.isAuthenticated(player)) proxy.getServerInfo(only)?.let(event::setTarget)
-        if (!auth.mayConnect(player, current, event.target.name, only)) event.isCancelled = true
+        if (player.server == null && only != null && !auth.isAuthenticated(player)) proxy.getServerInfo(only)?.let(event::setTarget)
+        if (!auth.mayConnect(player, event.target.name, only)) event.isCancelled = true
     }
 
     // The proxy's own commands are refused; the rest go to the backend, which filters them.

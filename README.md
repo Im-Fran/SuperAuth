@@ -35,9 +35,9 @@ Para montarlo:
 - Instala SuperAuth y SimpleCoreAPI en el proxy (Velocity o BungeeCord) y en el servidor de autenticación, todos con la **misma base MySQL o MariaDB** (`database.type: mysql`).
 - Activa el reenvío de IP (en Velocity, `modern`) y cierra el acceso directo a los servidores.
 - En el servidor de autenticación, `premium.autologin: true`. Viene desactivado: si alguien puede llegar al servidor sin pasar por un BungeeCord, puede hacerse pasar por un jugador premium.
-- En el proxy, `auth-server` con el nombre de ese servidor.
+- En el proxy, `auth-server` con el nombre de ese servidor. **Es obligatorio: sin él, el proxy no arranca.**
 
-Hasta identificarse, el jugador no puede cambiar de servidor. Basta con SuperAuth en el servidor de autenticación; si lo instalas en otros, pedirán la clave salvo sesión abierta (a los operadores, siempre).
+Hasta identificarse, el jugador solo puede estar en `auth-server`. Basta con SuperAuth en el servidor de autenticación; si lo instalas en otros, pedirán la clave salvo sesión abierta (a los operadores, siempre).
 
 Configuración del proxy (`config.yml`):
 
@@ -45,7 +45,8 @@ Configuración del proxy (`config.yml`):
 |---|---|---|
 | `database.*` | `mysql` | La misma base que los servidores |
 | `language` | `es` | |
-| `auth-server` | vacío | Si está vacío, el jugador se queda en el primer servidor al que llegue |
+| `auth-server` | vacío | Obligatorio: el servidor donde se identifican |
+| `database.ssl-mode` | vacío | Ver [Base de datos remota](#base-de-datos-remota) |
 | `premium.require-permission` | `false` | Con `true` hacen falta `superauth.premium` / `superauth.cracked` |
 | `antivpn.*` | activado | Ver [AntiVPN](#antivpn) |
 | `attack.*` | | Ver [Modo bajo ataque](#modo-bajo-ataque) |
@@ -136,7 +137,7 @@ Las respuestas se guardan 1 hora. Si el servicio no responde en 2 segundos o res
 | `attack.range.max-online` / `max-per-minute` | `3` / `5` | Por rango |
 | `attack.queue-seconds` | `60` | Tiempo para volver sin perder el turno |
 
-Como el AntiVPN, **lo aplica el proxy si lo hay**: pon estas claves en su `config.yml`. El comando se escribe en un servidor y el proxy lo lee de la base compartida. El estado de `auto` y la fila viven en memoria: un reinicio o `reload` los borra. El tiempo de juego es el que cuenta el servidor, guardado en la base al entrar y salir. Las cuentas se reconocen por el nombre: quien use el de un veterano sigue necesitando su clave.
+Como el AntiVPN, **lo aplica el proxy si lo hay**: pon estas claves en su `config.yml`. El comando se escribe en un servidor y el proxy lo lee de la base compartida. El estado de `auto` y la fila viven en memoria: un reinicio o `reload` los borra. El tiempo de juego es el que cuenta el servidor, guardado en la base al entrar y salir; con un proxy se le suma lo que cada jugador pasa conectado ya identificado. Las cuentas se reconocen por el nombre: quien use el de un veterano sigue necesitando su clave.
 
 ## Scripts
 
@@ -155,6 +156,10 @@ actions:
 Las acciones son las de `actions.*` (abajo), que siguen funcionando y se ejecutan antes. Para mensajes clicables, usa etiquetas de MiniMessage: `msg <click:run_command:'/spawn'>Ir al spawn</click>`. Antes de identificarse, `server` solo sirve para ir al servidor de autenticación y los botones solo para comandos de autenticación.
 
 **Solo un operador (o quien edite los archivos) puede crear, cambiar, probar o borrar un script con `cmd`, `console` o `<click`**: si no, el permiso de editar scripts valdría tanto como la consola.
+
+## Base de datos remota
+
+Si MySQL o MariaDB está en otra máquina (u otro contenedor), se exige por defecto TLS con un certificado verificable. Para cambiarlo, `database.ssl-mode`: `disable` (sin TLS), `trust` (TLS sin verificar el certificado), `verify-ca` o `verify-full`.
 
 ## Requisitos
 
@@ -209,6 +214,8 @@ Los textos están en `plugins/SuperAuth/lang/`.
 
 ## Seguridad
 
+- **Operadores:** hasta identificarse, a un operador **se le quita el OP** y se le devuelve al entrar o al salir: el servidor permite a un operador cambiar reglas del juego, leer datos o editar bloques de comandos sin ningún comando. Queda anotado en `suspended-ops.txt` por si el servidor cae. Al devolverlo se usa el nivel por defecto (`op-permission-level`): un nivel o `bypassesPlayerLimit` puestos a mano en `ops.json` se pierden. Los permisos que dé un plugin de permisos no se quitan; limítalos a cuentas identificadas.
+- **Nombre ocupado:** si alguien se conecta con tu nombre y no se identifica, al entrar desde tu última IP se le expulsa. Desde otra IP hay que esperar a que venza `auth.max-seconds`.
 - **Captcha:** frena bots genéricos, no a uno escrito contra SuperAuth: la fuente es la de Minecraft y un programa que lea el mapa puede reconocerla. Los límites de intentos siguen siendo la defensa de las claves.
 - **PIN:** son 10 000 combinaciones. Con los límites por defecto, quien cambie de IP puede probar 480 al día contra una cuenta. Usa `dialog` si eso es demasiado.
 - **Sesiones:** quien comparta la IP pública del dueño puede entrar en su cuenta durante `session.seconds`. Desactívalas con `session.enabled: false` si hay redes compartidas (colegios, cibercafés).
