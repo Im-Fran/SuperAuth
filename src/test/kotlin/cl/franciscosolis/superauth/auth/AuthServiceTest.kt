@@ -153,4 +153,15 @@ class AuthServiceTest {
         assertEquals(AuthResult.Success, auth.changePassword("Fran", "0042", "1111", "a"))
         assertEquals(AuthResult.Success, auth.login("Fran", "1111", "a"))
     }
+
+    @Test
+    fun `an administrator sets a password without the current one`() {
+        register()
+
+        assertEquals(AuthResult.BadLength, auth.setPassword("fran", "short"))
+        assertEquals(AuthResult.Success, auth.setPassword("fran", "brandnew1"))
+        assertFalse(auth.resume("Fran", "a"))
+        assertEquals(AuthResult.Success, auth.login("Fran", "brandnew1", "a"))
+        assertEquals(AuthResult.NotRegistered, auth.setPassword("nobody", "brandnew1"))
+    }
 }

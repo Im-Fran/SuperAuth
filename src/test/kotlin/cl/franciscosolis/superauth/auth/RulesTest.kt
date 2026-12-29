@@ -106,3 +106,16 @@ class PremiumLoginTest {
         kotlin.test.assertFalse(isPremiumLogin(enabled = true, null, verified))
     }
 }
+
+class AdminPasswordInChatTest {
+
+    private fun typed(message: String) =
+        looksLikeTypedPassword(message, setOf("login"), setOf("register"), emptySet(), 8, admin = setOf("superauth"))
+
+    @Test
+    fun `spots an administrator setting a password without the slash`() {
+        kotlin.test.assertTrue(typed("superauth setpassword Fran secret123"))
+        kotlin.test.assertFalse(typed("superauth info Fran"))
+        kotlin.test.assertFalse(typed("superauth is great"))
+    }
+}

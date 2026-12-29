@@ -47,6 +47,12 @@ class UserRepository(private val database: Database) {
         map = ::read,
     ).firstOrNull()
 
+    /** Every account, by name. */
+    fun all(): List<User> = database.query(
+        "SELECT name, password_hash, auth_method, premium_uuid, last_ip FROM superauth_users ORDER BY name_key",
+        map = ::read,
+    )
+
     /** @return `false` if there already is an account with that name. */
     fun create(user: User): Boolean = runCatching {
         database.update(

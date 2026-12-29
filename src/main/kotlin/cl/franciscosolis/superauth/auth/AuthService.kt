@@ -65,6 +65,15 @@ class AuthService(
         return AuthResult.Success
     }
 
+    /** For an administrator: without the current password. Ends the sessions of [name]. */
+    fun setPassword(name: String, new: String): AuthResult {
+        val user = users.find(name) ?: return AuthResult.NotRegistered
+        reject(user.method, new)?.let { return it }
+        if (!users.updatePassword(name, user.passwordHash, PasswordHasher.hash(new))) return AuthResult.WrongPassword
+        sessions.close(name)
+        return AuthResult.Success
+    }
+
     /** Whether [name] may come back from [ip] without its password. */
     fun resume(name: String, ip: String): Boolean = users.find(name) != null && sessions.isValid(name, ip)
 

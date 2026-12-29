@@ -11,12 +11,17 @@ import org.apache.logging.log4j.message.Message
 import java.util.Locale
 
 /** Keeps the server from logging the commands that carry a password. */
-class LogFilter(private val commands: Set<String>) : AbstractFilter() {
+class LogFilter(
+    private val commands: Set<String>,
+    /** The names of the administration command, which only holds a password after `setpassword`. */
+    private val admin: Set<String> = emptySet(),
+) : AbstractFilter() {
 
     fun hides(message: String): Boolean {
         // The whole line, so that nobody can hide a chat message by writing these words in it.
-        val label = COMMAND_LINE.matchAt(message, 0)?.groupValues?.get(1) ?: return false
-        return label.lowercase(Locale.ROOT).substringAfter(':') in commands
+        val (label, subcommand) = COMMAND_LINE.matchAt(message, 0)?.destructured ?: return false
+        val name = label.lowercase(Locale.ROOT).substringAfter(':')
+        return name in commands || name in admin && subcommand.equals("setpassword", ignoreCase = true)
     }
 
     fun install() = (LogManager.getRootLogger() as Logger).addFilter(this)
@@ -39,6 +44,6 @@ class LogFilter(private val commands: Set<String>) : AbstractFilter() {
         result(msg)
 
     private companion object {
-        val COMMAND_LINE = Regex("""[A-Za-z0-9_]{3,16} issued server command: /(\S+)""")
+        val COMMAND_LINE = Regex("""[A-Za-z0-9_]{3,16} issued server command: /(\S+)(?: +(\S+))?""")
     }
 }

@@ -36,10 +36,12 @@ fun looksLikeTypedPassword(
     other: Set<String>,
     minLength: Int,
     pin: Set<String> = emptySet(),
+    admin: Set<String> = emptySet(),
 ): Boolean {
     val words = message.trim().split(WHITESPACE)
     if (words.size < 2) return false
     val label = words[0].lowercase(Locale.ROOT)
+    if (label in admin) return words.size == 4 && words[1].equals("setpassword", ignoreCase = true)
     // Takes no password, but someone may still add their PIN to it.
     if (label in pin) return words.size == 2 && isPin(words[1])
     if (label.length > 1) return label in login || label in register || label in other

@@ -54,4 +54,13 @@ class LogFilterTest {
 
         assertEquals(listOf("Fran issued server command: /spawn"), seen)
     }
+
+    @Test
+    fun `hides an administrator setting a password, and only that`() {
+        val admin = LogFilter(setOf("login"), admin = setOf("superauth", "sauth"))
+
+        assertTrue(admin.hides("Admin issued server command: /sauth SetPassword Fran secret"))
+        assertTrue(admin.hides("Admin issued server command: /superauth:superauth  setpassword Fran secret"))
+        assertFalse(admin.hides("Admin issued server command: /superauth info Fran"))
+    }
 }
