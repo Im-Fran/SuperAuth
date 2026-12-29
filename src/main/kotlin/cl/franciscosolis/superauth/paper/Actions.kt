@@ -72,9 +72,18 @@ fun resolve(text: String, known: Map<String, String>, papi: (String) -> String):
     return template to values
 }
 
-/** [template] with [values] written in, for what is not formatted text: commands and server names. */
+private val NAMED = Regex("""\{([a-z0-9]+)}""")
+private val SAFE_ARGUMENT = Regex("""[A-Za-z0-9_.:\-]+""")
+
+/**
+ * [template] with [values] written in, for what is not formatted text: commands and server names.
+ * In one pass, so that a value cannot pull in another one.
+ */
 fun fill(template: String, values: Map<String, String>): String =
-    values.entries.fold(template) { text, (name, value) -> text.replace("{$name}", value.replace('\n', ' ')) }
+    NAMED.replace(template) { values[it.groupValues[1]]?.replace('\n', ' ') ?: it.value }
+
+/** Whether [value] may be part of a console command: one word, with nothing a command would read. */
+fun isSafeArgument(value: String): Boolean = SAFE_ARGUMENT.matches(value)
 
 /** [template] with its variables written as the `<tags>` that `TextModule.parse` replaces. */
 fun asTags(template: String, values: Map<String, String>): String =

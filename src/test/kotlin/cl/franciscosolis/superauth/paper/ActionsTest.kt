@@ -2,7 +2,9 @@ package cl.franciscosolis.superauth.paper
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class ActionsTest {
@@ -39,5 +41,17 @@ class ActionsTest {
     @Test
     fun `turns the variables of a message into tags`() {
         assertEquals("<player> {unknown} <papi0>", asTags("{player} {unknown} {papi0}", mapOf("player" to "Fran", "papi0" to "x")))
+    }
+
+    @Test
+    fun `writes each value once`() {
+        assertEquals("{b} c", fill("{a} {b}", mapOf("a" to "{b}", "b" to "c")))
+    }
+
+    // A nickname plugin lets players choose what a placeholder says.
+    @Test
+    fun `lets only single harmless words into a console command`() {
+        listOf("Fran", "-90", "world_nether", "minecraft:vip.1").forEach { assertTrue(isSafeArgument(it), it) }
+        listOf("", "a b", "@a", "x{y}", "\"q\"", "line\nbreak").forEach { assertFalse(isSafeArgument(it), it) }
     }
 }

@@ -69,6 +69,10 @@ class Extensions(private val auth: PaperAuth) {
             }
             is Action.Command -> {
                 val (template, values) = variables(player, action.line)
+                if (action.console) {
+                    val unsafe = values.filterValues { !isSafeArgument(it) }.keys
+                    check(unsafe.isEmpty()) { "Not run on the console, unsafe value of $unsafe" }
+                }
                 val line = fill(template, values)
                 if (action.console) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), line) else player.performCommand(line)
             }
