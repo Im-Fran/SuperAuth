@@ -5,6 +5,12 @@ import cl.franciscosolis.superauth.auth.Reply
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.changePremium
 import cl.franciscosolis.simplecoreapi.modules.database.Database
+import cl.franciscosolis.superauth.server.Binding
+import cl.franciscosolis.superauth.server.PROOF_PROPERTY
+import cl.franciscosolis.superauth.server.ServerAuth
+import cl.franciscosolis.superauth.server.VerifiedLogins
+import cl.franciscosolis.superauth.server.binding
+import cl.franciscosolis.superauth.server.ip
 import com.destroystokyo.paper.profile.ProfileProperty
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
@@ -19,7 +25,7 @@ import java.util.logging.Level
 
 /** Premium mode on a server without a proxy: whose account it is is asked to Mojang. */
 class PremiumLogin(
-    private val auth: PaperAuth,
+    private val auth: ServerAuth,
     private val database: Database,
     private val users: UserRepository,
     private val requests: PremiumRequests,
