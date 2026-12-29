@@ -1,23 +1,15 @@
 package cl.franciscosolis.superauth.paper
 
-import cl.franciscosolis.simplecoreapi.module.requireModule
-import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 
 /** `/superauth`: "My account" without arguments, administration with them. */
-class AdminCommand(private val auth: PaperAuth, private val actions: AdminActions, private val menus: AccountMenus, private val scripts: ScriptMenus) {
+class AdminCommand(private val auth: PaperAuth, private val actions: AdminActions, private val menus: AccountMenus, private val scripts: ScriptMenus, private val config: ConfigMenus, private val registry: CommandRegistry) {
 
     fun register() {
         val command = auth.settings.admin
-        requireModule<CommandModule>().registerCommand(
-            auth.plugin,
-            command.name,
-            command.aliases,
-            tabCompleter = ::complete,
-            executor = ::run,
-        )
+        registry.register(command.name, command.aliases, ::complete, ::run)
     }
 
     private fun run(sender: CommandSender, args: Array<String>) {
@@ -44,12 +36,13 @@ class AdminCommand(private val auth: PaperAuth, private val actions: AdminAction
                 sender is Player && actions.has(sender, action) -> menus.openSpawn(sender)
                 else -> actions.lobby(sender, "")
             }
+            AdminAction.CONFIG -> (sender as? Player)?.let { config.open(it) } ?: auth.messages.send(sender, "error.players-only")
             AdminAction.SCRIPTS -> (sender as? Player)?.let { scripts.open(it) } ?: auth.messages.send(sender, "error.players-only")
         }
     }
 
     private fun arguments(action: AdminAction): IntRange = when (action) {
-        AdminAction.RELOAD, AdminAction.SCRIPTS -> 0..0
+        AdminAction.RELOAD, AdminAction.SCRIPTS, AdminAction.CONFIG -> 0..0
         AdminAction.ATTACK, AdminAction.LOBBY -> 0..1
         AdminAction.SETPASSWORD -> 2..2
         else -> 1..1

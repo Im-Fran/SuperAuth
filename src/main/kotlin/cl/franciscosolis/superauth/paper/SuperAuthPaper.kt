@@ -31,6 +31,13 @@ import kotlin.time.Duration.Companion.seconds
 class SuperAuthPaper : JavaPlugin() {
 
     private var logFilter: LogFilter? = null
+    private var configMenus: ConfigMenus? = null
+    private val registry = CommandRegistry(
+        { name, aliases, complete, execute ->
+            requireModule<CommandModule>().registerCommand(this, name, aliases, tabCompleter = complete, executor = execute)
+        },
+        { requireModule<CommandModule>().unregisterCommand(this, it) },
+    )
     private var captcha: CaptchaPrompt? = null
     private var users: UserRepository? = null
     private var extensions: Extensions? = null
@@ -107,7 +114,7 @@ class SuperAuthPaper : JavaPlugin() {
         runCatching(::start).onFailure(::shutdown)
         listeners.forEach(HandlerList::unregisterAll)
         filter?.uninstall()
-        (names - commands.toSet()).forEach { requireModule<CommandModule>().unregisterCommand(this, it) }
+        (names - commands.toSet()).forEach(registry::unregister)
         // Paper builds each client's commands off the main thread and can trip over the registrations
         // above: send them again once they are done.
         requireModule<TasksModule>().runLater(this, 1.seconds) { server.onlinePlayers.forEach { it.updateCommands() } }
@@ -146,10 +153,18 @@ class SuperAuthPaper : JavaPlugin() {
         server.pluginManager.registerEvents(captcha, this)
         val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha, backendAntiVpn(), backendGate(settings, attackMode))
         server.pluginManager.registerEvents(connections, this)
-        val authCommands = AuthCommands(auth, pinMenu, captcha).also { it.register() }
+        val authCommands = AuthCommands(auth, pinMenu, captcha, registry).also { it.register() }
         val administration = Administration(users, sessions, PremiumRequests(database))
         val actions = AdminActions(auth, administration, captcha, ::reload, { type -> copy(users, type) }, databaseType, attackMode)
-        AdminCommand(auth, actions, AccountMenus(auth, actions), ScriptMenus(auth, actions)).register()
+        val accounts = AccountMenus(auth, actions)
+        val scriptMenus = ScriptMenus(auth, actions)
+        val configMenus = ConfigMenus(auth, actions, config, ::reload) { checkNotNull(this.configMenus) }
+        this.configMenus = configMenus
+        val panel = AdminMenus(auth, actions, accounts, configMenus, scriptMenus)
+        accounts.admin = panel
+        configMenus.back = panel::open
+        configMenus.lobby = accounts::openSpawn
+        AdminCommand(auth, actions, accounts, scriptMenus, configMenus, registry).register()
         commands = listOf(
             settings.register, settings.login, settings.changePassword, settings.pin, settings.captcha, settings.admin,
         ).map { it.name }

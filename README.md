@@ -66,6 +66,7 @@ Configuración del proxy (`config.yml`):
 | `/superauth attack [on\|off\|auto]` | `attack` | [Modo bajo ataque](#modo-bajo-ataque) |
 | `/superauth scripts` | `scripts` | Editor de [scripts](#scripts) |
 | `/superauth lobby [isla\|santuario\|cristal\|here\|off\|rebuild]` | `lobby` | [Mundos de autenticación](#mundos-de-autenticación) |
+| `/superauth config` | `config` | [Editor de configuración](#configurar-desde-el-juego) |
 | `/superauth reload` | `reload` | Relee configuración y textos sin desconectar a nadie |
 | `/superauth migrate <sqlite\|mysql>` | `migrate` | Copia las cuentas a la otra base, sin pisar las que existan |
 
@@ -74,6 +75,15 @@ Los operadores tienen todos (`superauth.admin.*`). Sobre la cuenta de un operado
 Con un proxy, las expulsiones de `unregister`, `setpassword`, `premium` y `cracked` alcanzan a quien está en otro servidor, siempre que haya alguien conectado en el servidor donde se escribe el comando.
 
 `reload` no cambia de base de datos: para eso hay que reiniciar. Para migrar, escribe los datos de la otra base en `database.*`, ejecuta `reload` y `migrate`, cambia `database.type` y reinicia.
+
+### Configurar desde el juego
+
+En `/superauth`, el botón **Administración** abre un menú con los usuarios, la configuración, los textos, los scripts, el modo bajo ataque y la recarga; cada entrada pide su permiso.
+
+- **Configuración** (`superauth.admin.config`): todas las claves de `config.yml` por categoría, más el lugar de inicio de sesión. Cada cambio se guarda y se aplica al momento; `database.*` se aplica al reiniciar.
+- **Textos** (mismo permiso): los de `lang/es.yml` y `lang/en.yml`.
+- Solo un operador puede cambiar `database.*`, `premium.autologin`, `antivpn.url`, y las acciones o textos que ejecutan comandos.
+- Con un proxy, desde aquí solo se edita la configuración de este servidor, no la del proxy.
 
 ## Acciones, títulos, placeholders y eventos
 

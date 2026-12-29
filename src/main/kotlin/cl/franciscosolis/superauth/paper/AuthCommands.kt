@@ -1,7 +1,5 @@
 package cl.franciscosolis.superauth.paper
 
-import cl.franciscosolis.simplecoreapi.module.requireModule
-import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
 import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.auth.AuthResult
 import cl.franciscosolis.superauth.auth.AuthService
@@ -16,6 +14,7 @@ class AuthCommands(
     private val auth: PaperAuth,
     private val pinMenu: PinMenu,
     private val captcha: CaptchaPrompt,
+    private val registry: CommandRegistry,
 ) {
 
     private val ours = mutableSetOf<Command>()
@@ -76,7 +75,7 @@ class AuthCommands(
         authenticated: Boolean,
         run: (Player, Array<String>) -> Unit,
     ) {
-        ours += requireModule<CommandModule>().registerCommand(auth.plugin, command.name, command.aliases) { sender, args ->
+        ours += registry.register(command.name, command.aliases) { sender, args ->
             val player = sender as? Player
             when {
                 player == null -> auth.messages.send(sender, "error.players-only")

@@ -19,13 +19,16 @@ import org.bukkit.inventory.meta.SkullMeta
 /** "My account" and the administration panel. */
 class AccountMenus(private val auth: PaperAuth, private val actions: AdminActions) {
 
+    /** Set by whoever builds the menus: it needs this one. */
+    lateinit var admin: AdminMenus
+
     private val menus = requireModule<MenuModule>()
     private val dialogs = requireModule<DialogModule>()
 
     fun open(player: Player) {
         val name = player.name
         withUser(player, name) { user ->
-            val menu = menu(player, "account.title", rows = 3)
+            val menu = menu(player, "account.title", rows = 4)
             menu.set(PASSWORD, item(player, Material.TRIPWIRE_HOOK, "account.password")) {
                 after(player) { changePassword(player) }
             }
@@ -41,11 +44,8 @@ class AccountMenus(private val auth: PaperAuth, private val actions: AdminAction
                     player.sendMessage(link.clickEvent(ClickEvent.runCommand(command)))
                 }
             }
-            if (actions.has(player, AdminAction.INFO)) {
-                menu.set(ADMIN, item(player, Material.COMMAND_BLOCK, "account.admin")) { openUsers(player) }
-            }
-            if (actions.has(player, AdminAction.LOBBY)) {
-                menu.set(LOBBY, item(player, Material.RESPAWN_ANCHOR, "account.lobby")) { openSpawn(player) }
+            if (admin.available(player)) {
+                menu.set(ADMIN, item(player, Material.COMMAND_BLOCK, "account.admin")) { admin.open(player) }
             }
             menu.open(player)
         }
@@ -69,6 +69,7 @@ class AccountMenus(private val auth: PaperAuth, private val actions: AdminAction
                 actions.lobby(player, choice)
             }
         }
+        menu.set(BACK, item(player, Material.ARROW, "admin.back")) { admin.open(player) }
         menu.open(player)
     }
 
@@ -94,7 +95,7 @@ class AccountMenus(private val auth: PaperAuth, private val actions: AdminAction
         }
     }
 
-    private fun openUsers(player: Player) {
+    fun openUsers(player: Player) {
         if (!actions.has(player, AdminAction.INFO)) return
         auth.global(player, { users() }) { users ->
             val menu = menu(player, "admin.title", rows = 6)
@@ -104,6 +105,7 @@ class AccountMenus(private val auth: PaperAuth, private val actions: AdminAction
                 item(player, Material.ARROW, "admin.next"),
             )
             menu.search(SEARCH, item(player, Material.COMPASS, "admin.search"), auth.messages.get("admin.search", player))
+            menu.set(USERS_BACK, item(player, Material.ARROW, "admin.back")) { admin.open(player) }
             menu.open(player)
         }
     }
@@ -218,10 +220,10 @@ class AccountMenus(private val auth: PaperAuth, private val actions: AdminAction
         const val PASSWORD = 11
         const val INFO = 13
         const val PREMIUM = 15
-        const val ADMIN = 22
+        const val ADMIN = 31
+        const val USERS_BACK = 51
         const val BACK = 22
         const val SEARCH = 49
-        const val LOBBY = 26
         const val FIRST_CHOICE = 10
     }
 }

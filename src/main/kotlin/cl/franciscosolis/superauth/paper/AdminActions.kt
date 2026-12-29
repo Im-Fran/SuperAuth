@@ -17,7 +17,7 @@ import org.bukkit.entity.Player
 import java.util.logging.Level
 
 enum class AdminAction {
-    INFO, RELOAD, UNREGISTER, FORCELOGIN, SETPASSWORD, PREMIUM, CRACKED, MIGRATE, ATTACK, SCRIPTS, LOBBY;
+    INFO, RELOAD, UNREGISTER, FORCELOGIN, SETPASSWORD, PREMIUM, CRACKED, MIGRATE, ATTACK, SCRIPTS, LOBBY, CONFIG;
 
     val command = name.lowercase()
     val permission = "superauth.admin.$command"

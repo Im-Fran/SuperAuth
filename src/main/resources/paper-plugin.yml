@@ -32,6 +32,7 @@ permissions:
       superauth.admin.attack: true
       superauth.admin.scripts: true
       superauth.admin.lobby: true
+      superauth.admin.config: true
   superauth.admin.info:
     default: op
   superauth.admin.reload:
@@ -53,4 +54,6 @@ permissions:
   superauth.admin.scripts:
     default: op
   superauth.admin.lobby:
+    default: op
+  superauth.admin.config:
     default: op
