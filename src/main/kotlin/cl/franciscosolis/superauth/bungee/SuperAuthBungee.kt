@@ -13,7 +13,7 @@ import cl.franciscosolis.simplecoreapi.modules.translations.TranslationsModule
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.openDatabase
-import cl.franciscosolis.superauth.proxy.PROXY_TEXTS
+import cl.franciscosolis.superauth.proxy.BUNGEE_TEXTS
 import cl.franciscosolis.superauth.proxy.ProxyAuth
 import cl.franciscosolis.superauth.proxy.ProxySettings
 import net.md_5.bungee.api.CommandSender
@@ -53,7 +53,7 @@ class SuperAuthBungee : Plugin(), Listener {
         settings = ProxySettings(config)
         database = openDatabase(this, config, dataFolder)
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
-        translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language)
+        translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language)
         settings.authServer?.let {
             if (proxy.getServerInfo(it) == null) logger.severe("auth-server \"$it\" is not a server of this proxy: nobody can join")
         }

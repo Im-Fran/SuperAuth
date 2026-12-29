@@ -55,3 +55,10 @@ val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
         "kick.unavailable" to "<red>La autenticación no está disponible. Inténtalo más tarde.",
     ),
 )
+
+private val LEGACY_COLORS = mapOf("<red>" to "&c", "<yellow>" to "&e", "<gray>" to "&7")
+
+/** [PROXY_TEXTS] for BungeeCord, which colors with `&` codes. */
+val BUNGEE_TEXTS: Map<Locale, Map<String, String>> = PROXY_TEXTS.mapValues { (_, texts) ->
+    texts.mapValues { (_, text) -> LEGACY_COLORS.entries.fold(text) { result, (tag, code) -> result.replace(tag, code) } }
+}
