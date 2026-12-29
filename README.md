@@ -2,7 +2,7 @@
 
 Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
 
-**Estado: fases 1 a 3 de 7.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord solo abren la base de datos. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md)).
+**Estado: fases 1 a 4 de 7.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md)).
 
 ## Métodos
 
@@ -20,10 +20,39 @@ Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [Simpl
 
 Antes de la clave, el jugador recibe en la mano un mapa con un código de 5 caracteres (solo cifras con `gui`). Con un clic abre el diálogo o el teclado para escribirlo, y puede cerrarlo para volver a mirar; `/captcha <código>` sirve siempre. Se pide al registrarse y en cada inicio de sesión (`captcha.login-probability`); una sesión reanudada no. Al tercer error se expulsa. El objeto que tenía en la mano vuelve después.
 
+## Modo premium (con proxy)
+
+El dueño de una cuenta de Mojang puede entrar sin clave:
+
+1. Identificado, escribe `/premium` y `/premium confirm`. El proxy lo expulsa.
+2. Vuelve a entrar antes de 5 minutos desde la misma IP. El proxy le exige la verificación de Mojang; si la supera, la cuenta queda premium, y si no, todo sigue igual.
+3. Desde entonces no necesita clave. `/cracked` y `/cracked confirm` lo devuelven a ella.
+
+Cambiar de modo **cambia la UUID**: el inventario y los datos no siguen al jugador. La cuenta premium queda ligada a la cuenta de Mojang que la verificó, no solo al nombre.
+
+Para montarlo:
+
+- Instala SuperAuth y SimpleCoreAPI en el proxy (Velocity o BungeeCord) y en el servidor de autenticación, todos con la **misma base MySQL o MariaDB** (`database.type: mysql`).
+- Activa el reenvío de IP (en Velocity, `modern`) y cierra el acceso directo a los servidores.
+- En el servidor de autenticación, `premium.autologin: true`. Viene desactivado: si alguien puede llegar al servidor sin pasar por un BungeeCord, puede hacerse pasar por un jugador premium.
+- En el proxy, `auth-server` con el nombre de ese servidor.
+
+Hasta identificarse, el jugador no puede cambiar de servidor. Basta con SuperAuth en el servidor de autenticación; si lo instalas en otros, pedirán la clave salvo sesión abierta (a los operadores, siempre).
+
+Configuración del proxy (`config.yml`):
+
+| Clave | Por defecto | |
+|---|---|---|
+| `database.*` | `mysql` | La misma base que los servidores |
+| `language` | `es` | |
+| `auth-server` | vacío | Si está vacío, el jugador se queda en el primer servidor al que llegue |
+| `premium.require-permission` | `false` | Con `true` hacen falta `superauth.premium` / `superauth.cracked` |
+
 ## Requisitos
 
 - Java 25
 - Paper 26.3+
+- Para el modo premium: Velocity 4.4 o BungeeCord, y MySQL o MariaDB
 - SimpleCoreAPI `0.3.0-SNAPSHOT` en el servidor
 
 ## Instalación
@@ -55,6 +84,7 @@ Si otro plugin ya usa uno de esos nombres, sin identificarse solo funciona la fo
 | `language` | `es` | Idioma cuando no se conoce el del jugador (`es`, `en`) |
 | `database.type` | `sqlite` | `mysql` para compartir cuentas entre servidores |
 | `auth.method` | `dialog` | `dialog`, `gui` o `commands` |
+| `premium.autologin` | `false` | Sin clave para las cuentas premium verificadas por el proxy |
 | `captcha.enabled` / `login-probability` / `attempts` | `true` / `1.0` / `3` | La probabilidad solo vale al iniciar sesión, de `0` a `1` |
 | `password.min-length` / `max-length` | `8` / `64` | |
 | `attempts.max-per-ip` / `lock-minutes` | `5` / `15` | Por cuenta e IP |

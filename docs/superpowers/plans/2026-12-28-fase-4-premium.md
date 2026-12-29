@@ -2,7 +2,7 @@
 
 **Meta:** el dueño de una cuenta de Mojang entra sin clave; los demás siguen como hasta ahora.
 
-**Spec:** [diseño](../specs/2026-12-28-superauth-design.md), sección "Premium". Estado: **plan sin aprobar**.
+**Spec:** [diseño](../specs/2026-12-28-superauth-design.md), sección "Premium". Estado: implementado.
 
 **Arquitectura:** el proxy (Velocity o BungeeCord) decide quién entra en online mode leyendo la base MySQL que comparte con los servidores. El backend y el proxy se hablan por `MessagingModule`.
 
