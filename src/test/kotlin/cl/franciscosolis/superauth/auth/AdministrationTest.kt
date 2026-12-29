@@ -74,16 +74,17 @@ class AdministrationTest {
         assertEquals("kept", target.find("fran")!!.passwordHash)
     }
 
-    // Protects offline administrators, whose permissions cannot be asked for.
+    // Protects offline administrators, whose permissions cannot be asked for. Never unset on a login:
+    // the accounts are shared, and on another server the same person may hold no permission.
     @Test
     fun `remembers who is staff, also in a copy`() {
-        users.setStaff("fran", true)
         val other = File(folder, "staff").apply { mkdirs() }
         val target = UserRepository(testDatabase(other))
+        target.create(User("Fran", "kept", AuthMethod.DIALOG))
+        users.markStaff("fran")
         copyUsers(users, target)
 
+        assertTrue(users.find("Fran")!!.staff)
         assertTrue(target.find("Fran")!!.staff)
-        users.setStaff("Fran", false)
-        assertFalse(users.find("fran")!!.staff)
     }
 }

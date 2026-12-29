@@ -35,9 +35,9 @@ class PaperAuth(
     }
 
     fun rememberStaff(player: Player) {
+        if (AdminAction.entries.none { player.hasPermission(it.permission) }) return
         val name = player.name
-        val staff = AdminAction.entries.any { player.hasPermission(it.permission) }
-        background { setStaff(name, staff) }
+        background { markStaff(name) }
     }
 
     // The proxy announces the channel shortly after the player joins, and a server without a proxy

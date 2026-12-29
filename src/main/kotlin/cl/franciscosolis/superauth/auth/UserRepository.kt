@@ -15,7 +15,7 @@ data class User(
     /** The Mojang account that was verified as the owner, or `null` outside premium mode. */
     val premiumUuid: UUID? = null,
     val lastIp: String? = null,
-    /** Had an administration permission the last time they played. */
+    /** Has played with an administration permission, on this server or another. */
     val staff: Boolean = false,
 ) {
     val premium: Boolean get() = premiumUuid != null
@@ -85,8 +85,8 @@ class UserRepository(private val database: Database) {
         database.update("UPDATE superauth_users SET premium_uuid = ?, name = ? WHERE name_key = ?", uuid?.toString(), name, key(name))
     }
 
-    fun setStaff(name: String, staff: Boolean) {
-        database.update("UPDATE superauth_users SET staff = ? WHERE name_key = ?", staff, key(name))
+    fun markStaff(name: String) {
+        database.update("UPDATE superauth_users SET staff = ? WHERE name_key = ?", true, key(name))
     }
 
     /** @return `true` if there was such an account. */

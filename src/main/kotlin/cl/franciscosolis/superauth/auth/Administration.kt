@@ -35,5 +35,7 @@ class Administration(
 /** Adds the accounts of [from] that [to] does not have. Returns how many were copied and how many were there. */
 fun copyUsers(from: UserRepository, to: UserRepository): Pair<Int, Int> {
     val (copied, kept) = from.all().partition(to::create)
+    // The one field an account already there takes: it only ever protects more.
+    kept.filter { it.staff }.forEach { to.markStaff(it.name) }
     return copied.size to kept.size
 }
