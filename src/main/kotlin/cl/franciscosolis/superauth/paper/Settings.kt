@@ -2,8 +2,10 @@ package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
 import cl.franciscosolis.superauth.auth.ANTIVPN_DEFAULTS
+import cl.franciscosolis.superauth.auth.ATTACK_DEFAULTS
 import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.auth.Limits
+import cl.franciscosolis.superauth.auth.attackLimits
 import cl.franciscosolis.superauth.auth.databaseDefaults
 import java.util.Locale
 import kotlin.time.Duration
@@ -71,6 +73,7 @@ class Settings(config: YamlFile) {
         afterRegister = actions(config, "after-register"),
         afterLogin = actions(config, "after-login"),
     )
+    val attack = attackLimits(config)
     val admin = command(config, "superauth")
     private val blocking = parseBlockedActions(config.getStringList("blocked-actions", BLOCKED_ACTIONS))
     val blockedActions: Set<String> = blocking.first
@@ -91,7 +94,7 @@ class Settings(config: YamlFile) {
             "movement", "chat", "interact", "block-break", "block-place", "damage", "item-drop", "item-pickup", "inventory",
         )
 
-        val DEFAULTS: Map<String, Any> = databaseDefaults("sqlite") + ANTIVPN_DEFAULTS + mapOf(
+        val DEFAULTS: Map<String, Any> = databaseDefaults("sqlite") + ANTIVPN_DEFAULTS + ATTACK_DEFAULTS + mapOf(
             "language" to "es",
             "password.min-length" to 8,
             "password.max-length" to 64,

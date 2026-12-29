@@ -1,7 +1,10 @@
 package cl.franciscosolis.superauth.proxy
 
+import cl.franciscosolis.superauth.auth.AttackGate
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
+import cl.franciscosolis.superauth.auth.Verdict
+import java.net.InetAddress
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
@@ -17,6 +20,20 @@ data class Reply(val key: String, val kick: Boolean = false)
  * [postLogin] and [change] block.
  */
 class ProxyAuth(private val users: UserRepository, private val requests: PremiumRequests) {
+
+    /** Why [gate] does not let [name] in: a message and its values, or `null`. Blocks. */
+    fun underAttack(
+        gate: AttackGate,
+        name: String,
+        address: InetAddress,
+        online: List<Pair<String, InetAddress>>,
+        queueSeconds: Long,
+    ): Pair<String, Map<String, String>>? =
+        when (val verdict = gate.check(name, address, users.find(name)?.playtime, online)) {
+            Verdict.Allowed -> null
+            Verdict.Unknown -> "kick.attack-unknown" to emptyMap()
+            is Verdict.Queued -> "kick.attack-queue" to mapOf("position" to "${verdict.position}", "seconds" to "$queueSeconds")
+        }
 
     private val authenticated: MutableSet<Any> = Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap()))
 

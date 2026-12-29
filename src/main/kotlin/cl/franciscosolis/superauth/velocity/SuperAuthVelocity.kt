@@ -11,6 +11,8 @@ import cl.franciscosolis.simplecoreapi.velocity.modules.messaging.MessagingModul
 import cl.franciscosolis.simplecoreapi.velocity.modules.text.TextModule
 import cl.franciscosolis.simplecoreapi.velocity.modules.translations.open
 import cl.franciscosolis.superauth.auth.AntiVpn
+import cl.franciscosolis.superauth.auth.AttackGate
+import cl.franciscosolis.superauth.auth.AttackModeStore
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.antiVpn
@@ -49,6 +51,7 @@ class SuperAuthVelocity @Inject constructor(
     private lateinit var auth: ProxyAuth
     private lateinit var translations: Translations
     private var antiVpn: AntiVpn? = null
+    private lateinit var gate: AttackGate
 
     @Subscribe
     fun onInitialize(event: ProxyInitializeEvent) {
@@ -65,6 +68,7 @@ class SuperAuthVelocity @Inject constructor(
         antiVpn = antiVpn(config, logger::warn)
         database = openDatabase(this, config, dataDirectory.toFile())
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
+        gate = AttackGate(settings.attack, AttackModeStore(database)::get)
         translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language)
         settings.authServer?.let {
             if (server.getServer(it).isEmpty) logger.error("auth-server \"{}\" is not a server of this proxy: nobody can join", it)
@@ -82,6 +86,17 @@ class SuperAuthVelocity @Inject constructor(
     fun onPreLogin(event: PreLoginEvent): EventTask = EventTask.async {
         if (!event.result.isAllowed) return@async
         val address = event.connection.remoteAddress.address
+        val queued = runCatching {
+            val online = server.allPlayers.map { it.username to it.remoteAddress.address }
+            auth.underAttack(gate, event.username, address, online, settings.attack.queueTime.inWholeSeconds)
+        }.getOrElse {
+            logger.error("Could not check {}", event.username, it)
+            "kick.unavailable" to emptyMap()
+        }
+        if (queued != null) {
+            event.result = PreLoginEvent.PreLoginComponentResult.denied(text(null, queued.first, queued.second))
+            return@async
+        }
         if (antiVpn?.blocks(address)?.join() == true) {
             event.result = PreLoginEvent.PreLoginComponentResult.denied(text(null, "kick.vpn"))
             return@async
@@ -104,7 +119,10 @@ class SuperAuthVelocity @Inject constructor(
     }
 
     @Subscribe
-    fun onDisconnect(event: DisconnectEvent) = auth.forget(event.player)
+    fun onDisconnect(event: DisconnectEvent) {
+        auth.forget(event.player)
+        gate.left(event.player.username)
+    }
 
     @Subscribe(priority = LAST)
     fun onInitialServer(event: PlayerChooseInitialServerEvent) {
@@ -145,8 +163,8 @@ class SuperAuthVelocity @Inject constructor(
         }
     }
 
-    private fun text(viewer: CommandSource?, key: String): Component =
-        requireModule<TextModule>().translate(translations, viewer ?: server.consoleCommandSource, key)
+    private fun text(viewer: CommandSource?, key: String, values: Map<String, String> = emptyMap()): Component =
+        requireModule<TextModule>().translate(translations, viewer ?: server.consoleCommandSource, key, values)
 
     private fun say(viewer: CommandSource, key: String) = viewer.sendMessage(text(viewer, key))
 

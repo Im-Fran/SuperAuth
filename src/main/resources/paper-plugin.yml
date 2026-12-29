@@ -29,6 +29,8 @@ permissions:
       superauth.admin.premium: true
       superauth.admin.cracked: true
       superauth.admin.migrate: true
+      superauth.admin.attack: true
+      superauth.admin.scripts: true
   superauth.admin.info:
     default: op
   superauth.admin.reload:
@@ -44,4 +46,8 @@ permissions:
   superauth.admin.cracked:
     default: op
   superauth.admin.migrate:
+    default: op
+  superauth.admin.attack:
+    default: op
+  superauth.admin.scripts:
     default: op

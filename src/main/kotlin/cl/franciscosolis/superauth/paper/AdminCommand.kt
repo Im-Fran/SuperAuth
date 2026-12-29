@@ -7,7 +7,7 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 
 /** `/superauth`: "My account" without arguments, administration with them. */
-class AdminCommand(private val auth: PaperAuth, private val actions: AdminActions, private val menus: AccountMenus) {
+class AdminCommand(private val auth: PaperAuth, private val actions: AdminActions, private val menus: AccountMenus, private val scripts: ScriptMenus) {
 
     fun register() {
         val command = auth.settings.admin
@@ -28,7 +28,7 @@ class AdminCommand(private val auth: PaperAuth, private val actions: AdminAction
         }
         val action = AdminAction.entries.find { it.command.equals(args[0], ignoreCase = true) } ?: return usage(sender)
         val rest = args.drop(1)
-        if (rest.size != arguments(action)) return usage(sender)
+        if (rest.size !in arguments(action)) return usage(sender)
         when (action) {
             AdminAction.INFO -> actions.info(sender, rest[0])
             AdminAction.RELOAD -> actions.reload(sender)
@@ -38,13 +38,16 @@ class AdminCommand(private val auth: PaperAuth, private val actions: AdminAction
             AdminAction.PREMIUM -> actions.premium(sender, rest[0])
             AdminAction.CRACKED -> actions.cracked(sender, rest[0])
             AdminAction.MIGRATE -> actions.migrate(sender, rest[0])
+            AdminAction.ATTACK -> actions.attack(sender, rest.getOrNull(0))
+            AdminAction.SCRIPTS -> (sender as? Player)?.let { scripts.open(it) } ?: auth.messages.send(sender, "error.players-only")
         }
     }
 
-    private fun arguments(action: AdminAction) = when (action) {
-        AdminAction.RELOAD -> 0
-        AdminAction.SETPASSWORD -> 2
-        else -> 1
+    private fun arguments(action: AdminAction): IntRange = when (action) {
+        AdminAction.RELOAD, AdminAction.SCRIPTS -> 0..0
+        AdminAction.ATTACK -> 0..1
+        AdminAction.SETPASSWORD -> 2..2
+        else -> 1..1
     }
 
     private fun usage(sender: CommandSender) =
@@ -55,6 +58,7 @@ class AdminCommand(private val auth: PaperAuth, private val actions: AdminAction
             args.size == 1 -> AdminAction.entries.filter { actions.has(sender, it) }.map { it.command }
             args.size != 2 || AdminAction.entries.none { actions.has(sender, it) } -> emptyList()
             args[0].equals("migrate", ignoreCase = true) -> listOf("sqlite", "mysql")
+            args[0].equals("attack", ignoreCase = true) -> listOf("on", "off", "auto")
             else -> Bukkit.getOnlinePlayers().map { it.name }
         }
         return options.filter { it.startsWith(args.last(), ignoreCase = true) }

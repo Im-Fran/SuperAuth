@@ -31,6 +31,8 @@ class AuthService(
 
     fun markStaff(name: String) = users.markStaff(name)
 
+    fun recordPlaytime(name: String, playtime: Duration) = users.recordPlaytime(name, playtime)
+
     fun register(
         name: String,
         password: String,

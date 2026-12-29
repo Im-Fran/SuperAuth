@@ -1,8 +1,11 @@
 package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.superauth.auth.AntiVpn
+import cl.franciscosolis.superauth.auth.AttackGate
 import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.auth.JoinRefusal
+import cl.franciscosolis.superauth.auth.User
+import cl.franciscosolis.superauth.auth.Verdict
 import cl.franciscosolis.superauth.auth.isPremiumLogin
 import cl.franciscosolis.superauth.auth.mayResume
 import cl.franciscosolis.superauth.auth.refuseJoin
@@ -38,28 +41,47 @@ class ConnectionListener(
     private val captcha: CaptchaPrompt,
     /** `null` when it is off, or a proxy does it. */
     private val antiVpn: AntiVpn?,
+    /** `null` when a proxy does it. */
+    private val gate: AttackGate?,
 ) : Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onPreLogin(event: AsyncPlayerPreLoginEvent) {
-        val refusal = runCatching {
-            val user = auth.service.find(event.name)
-            val name = refuseJoin(event.name, Bukkit.getOnlinePlayers().map { it.name }, user?.name)
-            when {
-                name == JoinRefusal.BAD_NAME -> "kick.bad-name"
-                name == JoinRefusal.ALREADY_ONLINE -> "kick.already-online"
-                name == JoinRefusal.WRONG_CASE -> "kick.wrong-case"
-                auth.settings.blockIpChanges && user?.lastIp != null && user.lastIp != event.address.hostAddress -> "kick.ip-changed"
-                else -> null
-            }
-        }.getOrElse {
+        val (refusal, values) = runCatching { refusal(event) }.getOrElse {
             auth.plugin.logger.log(Level.SEVERE, "Could not check ${event.name}", it)
-            "kick.unavailable"
+            "kick.unavailable" to emptyMap()
+        } ?: return
+        event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, auth.messages.get(refusal, values = values))
+    }
+
+    /** The message that says why [event] is refused and its values, or `null` to let them in. */
+    private fun refusal(event: AsyncPlayerPreLoginEvent): Pair<String, Map<String, String>>? {
+        val user = auth.service.find(event.name)
+        val name = refuseJoin(event.name, Bukkit.getOnlinePlayers().map { it.name }, user?.name)
+        val simple = when {
+            name == JoinRefusal.BAD_NAME -> "kick.bad-name"
+            name == JoinRefusal.ALREADY_ONLINE -> "kick.already-online"
+            name == JoinRefusal.WRONG_CASE -> "kick.wrong-case"
+            auth.settings.blockIpChanges && user?.lastIp != null && user.lastIp != event.address.hostAddress -> "kick.ip-changed"
+            else -> null
         }
-            // Last: it asks another server, about who would otherwise get in.
-            ?: "kick.vpn".takeIf { antiVpn?.blocks(event.address)?.join() == true }
-            ?: return
-        event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, auth.messages.get(refusal))
+        if (simple != null) return simple to emptyMap()
+        underAttack(event, user)?.let { return it }
+        // Last: it asks another server, about who would otherwise get in.
+        if (antiVpn?.blocks(event.address)?.join() == true) return "kick.vpn" to emptyMap()
+        return null
+    }
+
+    private fun underAttack(event: AsyncPlayerPreLoginEvent, user: User?): Pair<String, Map<String, String>>? {
+        val online = Bukkit.getOnlinePlayers().mapNotNull { player -> player.address?.let { player.name to it.address } }
+        return when (val verdict = gate?.check(event.name, event.address, user?.playtime, online)) {
+            null, Verdict.Allowed -> null
+            Verdict.Unknown -> "kick.attack-unknown" to emptyMap()
+            is Verdict.Queued -> "kick.attack-queue" to mapOf(
+                "position" to "${verdict.position}",
+                "seconds" to "${auth.settings.attack.queueTime.inWholeSeconds}",
+            )
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -71,12 +93,17 @@ class ConnectionListener(
         if (auth.state.isAuthenticated(player.uniqueId)) {
             val name = player.name
             val ip = player.ip
-            auth.background { disconnect(name, ip) }
+            val playtime = player.playtime
+            auth.background {
+                recordPlaytime(name, playtime)
+                disconnect(name, ip)
+            }
             // A permission may have been given while they played.
             auth.rememberStaff(player)
         }
         auth.state.forget(player.uniqueId)
         captcha.cancel(player)
+        gate?.left(player.name)
     }
 
     /** Asks [player] to authenticate, or lets them straight in if [resume] and their session is open. */
@@ -133,6 +160,7 @@ class ConnectionListener(
     }
 
     private fun prompt(player: Player, method: AuthMethod, registered: Boolean) {
+        auth.extensions.during(player, registered)
         when (method) {
             AuthMethod.GUI -> pinMenu.open(player, registered)
             AuthMethod.DIALOG -> dialog.open(player, registered)

@@ -1,6 +1,8 @@
 package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.superauth.auth.Administration
+import cl.franciscosolis.superauth.auth.AttackMode
+import cl.franciscosolis.superauth.auth.AttackModeStore
 import cl.franciscosolis.superauth.auth.AuthResult
 import cl.franciscosolis.superauth.auth.AuthService
 import cl.franciscosolis.superauth.auth.PremiumRequest
@@ -11,7 +13,7 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 
 enum class AdminAction {
-    INFO, RELOAD, UNREGISTER, FORCELOGIN, SETPASSWORD, PREMIUM, CRACKED, MIGRATE;
+    INFO, RELOAD, UNREGISTER, FORCELOGIN, SETPASSWORD, PREMIUM, CRACKED, MIGRATE, ATTACK, SCRIPTS;
 
     val command = name.lowercase()
     val permission = "superauth.admin.$command"
@@ -43,6 +45,7 @@ class AdminActions(
     /** Copies the accounts to the database of the type it is given. Blocks. */
     private val copyTo: (type: String) -> Pair<Int, Int>,
     private val databaseType: String,
+    private val attackMode: AttackModeStore,
 ) {
 
     fun has(sender: CommandSender, action: AdminAction): Boolean = sender.hasPermission(action.permission) &&
@@ -169,6 +172,18 @@ class AdminActions(
         auth.global(sender, { copyTo(target) }) { (copied, kept) ->
             say(sender, "admin.migrated", "copied" to "$copied", "kept" to "$kept", "type" to target)
         }
+    }
+
+    /** Sets the mode named [mode], or only says which one it is. */
+    fun attack(sender: CommandSender, mode: String?) {
+        if (!allowed(sender, AdminAction.ATTACK)) return
+        val chosen = mode?.let { name ->
+            AttackMode.entries.find { it.name.equals(name, ignoreCase = true) } ?: return say(sender, "admin.attack-usage")
+        }
+        auth.global(sender, {
+            chosen?.let(attackMode::set)
+            attackMode.get()
+        }) { say(sender, "admin.attack", "mode" to it.name.lowercase()) }
     }
 
     private fun kick(name: String, key: String) {

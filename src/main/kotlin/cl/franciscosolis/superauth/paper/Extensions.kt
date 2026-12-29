@@ -14,6 +14,7 @@ import org.bukkit.entity.Player
 import org.bukkit.persistence.PersistentDataType
 import java.util.logging.Level
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** What the server owner hangs from authentication: events, titles and `actions.*`. */
 class Extensions(private val auth: PaperAuth) {
@@ -24,12 +25,23 @@ class Extensions(private val auth: PaperAuth) {
     /** Where a player was before an action took them away without having authenticated. */
     private val origin = NamespacedKey(auth.plugin, "origin")
 
-    /** [player] is about to be asked to authenticate. */
+    /** `false` once a reload replaced this: whatever was waiting or repeating stops. */
+    private var active = true
+
+    fun stop() {
+        active = false
+    }
+
+    /** [player] just arrived. */
     fun before(player: Player, registered: Boolean) {
         val actions = if (registered) auth.settings.actions.beforeLogin else auth.settings.actions.beforeRegister
         // A wait may outlast the authentication: what is left would undo the after actions.
-        run(player, actions, stillValid = { !auth.state.isAuthenticated(player.uniqueId) })
+        start(player, Phase.BEFORE, registered, actions, stillValid = { !auth.state.isAuthenticated(player.uniqueId) })
     }
+
+    /** [player] is being asked to authenticate. */
+    fun during(player: Player, registered: Boolean) =
+        start(player, Phase.DURING, registered, emptyList(), stillValid = { !auth.state.isAuthenticated(player.uniqueId) })
 
     /** [player] just got in; `null` [reason] means they registered. */
     fun after(player: Player, reason: LoginReason?) {
@@ -39,15 +51,53 @@ class Extensions(private val auth: PaperAuth) {
             text.title(player, auth.messages.get(key, player), auth.messages.get("$key-sub", player))
         }
         val actions = if (reason == null) auth.settings.actions.afterRegister else auth.settings.actions.afterLogin
-        run(player, actions, stillValid = { auth.state.isAuthenticated(player.uniqueId) }) {
+        start(player, Phase.AFTER, reason != null, actions, { auth.state.isAuthenticated(player.uniqueId) }) {
             // Not asked to go back: that place is stale by the next time.
             player.persistentDataContainer.remove(origin)
         }
     }
 
+    /** For who was already in when this took over from a reload: what repeats goes on. */
+    fun resume(player: Player) = matching(player, Phase.AFTER, registered = true).filter { it.every > 0 }
+        .forEach { repeat(player, it.name, Phase.AFTER) { auth.state.isAuthenticated(player.uniqueId) } }
+
+    /** Runs [script] once on [player], whatever its conditions: to try it out. */
+    fun test(player: Player, script: Script) = run(player, parse(script), { active })
+
+    private fun start(
+        player: Player,
+        phase: Phase,
+        registered: Boolean,
+        configured: List<Action>,
+        stillValid: () -> Boolean,
+        done: () -> Unit = {},
+    ) {
+        val (repeating, once) = matching(player, phase, registered).partition { it.every > 0 }
+        run(player, configured + once.flatMap(::parse), stillValid, done)
+        repeating.forEach { repeat(player, it.name, phase, stillValid) }
+    }
+
+    private fun matching(player: Player, phase: Phase, registered: Boolean) = auth.scripts.all().filter {
+        it.enabled && it.phase == phase &&
+            (it.on == When.ANY || (it.on == When.LOGIN) == registered) &&
+            (it.permission.isBlank() || player.hasPermission(it.permission))
+    }
+
+    private fun parse(script: Script) = script.actions.mapNotNull(::parseAction)
+
+    // Read again every time: what is changed in the editor applies to the next round.
+    private fun repeat(player: Player, name: String, phase: Phase, stillValid: () -> Boolean) {
+        val script = auth.scripts.get(name)?.takeIf { it.enabled && it.phase == phase && it.every > 0 } ?: return
+        run(player, parse(script), stillValid) {
+            auth.tasks.runFor(auth.plugin, player, delay = script.every.seconds) {
+                if (active && stillValid()) repeat(player, name, phase, stillValid)
+            }
+        }
+    }
+
     private fun run(player: Player, actions: List<Action>, stillValid: () -> Boolean, done: () -> Unit = {}) {
         actions.forEachIndexed { index, action ->
-            if (!stillValid()) return
+            if (!active || !stillValid()) return
             if (action is Action.Wait) {
                 auth.tasks.runFor(auth.plugin, player, delay = action.time) {
                     run(player, actions.drop(index + 1), stillValid, done)
@@ -58,7 +108,7 @@ class Extensions(private val auth: PaperAuth) {
                 auth.plugin.logger.log(Level.WARNING, "Could not run $action for ${player.name}", it)
             }
         }
-        if (stillValid()) done()
+        if (active && stillValid()) done()
     }
 
     private fun perform(player: Player, action: Action) {
@@ -112,7 +162,9 @@ class Extensions(private val auth: PaperAuth) {
     // The proxy keeps them here until it hears they are authenticated, and needs a moment to act on it.
     private fun connect(player: Player, server: String, tries: Int) {
         auth.tasks.runFor(auth.plugin, player, delay = 500.milliseconds) {
-            if (!auth.state.proxyKnows(player.uniqueId) && tries > 1) return@runFor connect(player, server, tries - 1)
+            // Who has not authenticated is only let into the authentication server: no need to wait.
+            val unheard = auth.state.isAuthenticated(player.uniqueId) && !auth.state.proxyKnows(player.uniqueId)
+            if (unheard && tries > 1) return@runFor connect(player, server, tries - 1)
             val message = ByteStreams.newDataOutput().apply {
                 writeUTF("Connect")
                 writeUTF(server)

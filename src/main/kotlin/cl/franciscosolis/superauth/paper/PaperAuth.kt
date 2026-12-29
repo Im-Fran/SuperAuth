@@ -9,11 +9,13 @@ import cl.franciscosolis.superauth.auth.AuthService
 import cl.franciscosolis.superauth.paper.api.BeforeLoginEvent
 import cl.franciscosolis.superauth.paper.api.BeforeRegisterEvent
 import cl.franciscosolis.superauth.paper.api.LoginReason
+import org.bukkit.Statistic
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import java.util.logging.Level
 import kotlin.math.ceil
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.DurationUnit
 
@@ -28,6 +30,7 @@ class PaperAuth(
     val settings: Settings,
     val messages: Messages,
     private val database: Database,
+    val scripts: ScriptStore,
 ) {
 
     val tasks = requireModule<TasksModule>()
@@ -43,6 +46,8 @@ class PaperAuth(
         rememberStaff(player)
         tellProxy(player, attempts = PROXY_ATTEMPTS)
         val name = player.name
+        val playtime = player.playtime
+        background { recordPlaytime(name, playtime) }
         async(player, { java.util.Optional.ofNullable(find(name)) }) { found ->
             found.ifPresent { state.profiles[player.uniqueId] = Profile(true, it.method, it.premium) }
         }
@@ -150,3 +155,6 @@ class PaperAuth(
 private const val PROXY_ATTEMPTS = 20
 
 val Player.ip: String get() = address!!.address.hostAddress
+
+/** What the server has counted of their time on it, in ticks despite the name of the statistic. */
+val Player.playtime: Duration get() = (getStatistic(Statistic.PLAY_ONE_MINUTE) * 50L).milliseconds

@@ -2,6 +2,8 @@ package cl.franciscosolis.superauth.proxy
 
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
 import cl.franciscosolis.superauth.auth.ANTIVPN_DEFAULTS
+import cl.franciscosolis.superauth.auth.ATTACK_DEFAULTS
+import cl.franciscosolis.superauth.auth.attackLimits
 import cl.franciscosolis.superauth.auth.databaseDefaults
 import java.util.Locale
 
@@ -12,9 +14,10 @@ class ProxySettings(config: YamlFile) {
     /** The server players stay on until they authenticate, or `null` for the first one they get to. */
     val authServer: String? = config.getString("auth-server", "")!!.ifBlank { null }
     val requirePermission: Boolean = config.getBoolean("premium.require-permission", false)
+    val attack = attackLimits(config)
 
     companion object {
-        val DEFAULTS: Map<String, Any> = databaseDefaults("mysql") + ANTIVPN_DEFAULTS + mapOf(
+        val DEFAULTS: Map<String, Any> = databaseDefaults("mysql") + ANTIVPN_DEFAULTS + ATTACK_DEFAULTS + mapOf(
             "language" to "es",
             "auth-server" to "",
             "premium.require-permission" to false,
@@ -39,6 +42,8 @@ val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
         "proxy.failed" to "<red>Something went wrong. Try again later.",
         "kick.unavailable" to "<red>Authentication is unavailable. Try again later.",
         "kick.vpn" to "<red>You cannot join through a VPN, a proxy or Tor.",
+        "kick.attack-unknown" to "<red>The server is under attack: only players who already have played can join.",
+        "kick.attack-queue" to "<yellow>Queue: you are number {position}. Join again within {seconds} seconds to keep your turn.",
     ),
     Locale.forLanguageTag("es") to mapOf(
         "premium.warning" to "<yellow>El modo premium no pide clave, pero CAMBIA tu UUID: tu inventario y tus datos no te " +
@@ -56,6 +61,8 @@ val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
         "proxy.failed" to "<red>Algo falló. Inténtalo más tarde.",
         "kick.unavailable" to "<red>La autenticación no está disponible. Inténtalo más tarde.",
         "kick.vpn" to "<red>No puedes entrar con una VPN, un proxy o Tor.",
+        "kick.attack-unknown" to "<red>El servidor está bajo ataque: solo entran jugadores que ya hayan jugado.",
+        "kick.attack-queue" to "<yellow>Fila: eres el número {position}. Vuelve a entrar antes de {seconds} segundos para conservar tu turno.",
     ),
 )
 

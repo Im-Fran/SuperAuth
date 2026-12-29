@@ -11,6 +11,8 @@ import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.modules.translations.Translations
 import cl.franciscosolis.simplecoreapi.modules.translations.TranslationsModule
 import cl.franciscosolis.superauth.auth.AntiVpn
+import cl.franciscosolis.superauth.auth.AttackGate
+import cl.franciscosolis.superauth.auth.AttackModeStore
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.antiVpn
@@ -32,6 +34,7 @@ import net.md_5.bungee.api.plugin.Plugin
 import net.md_5.bungee.event.EventHandler
 import net.md_5.bungee.event.EventPriority
 import java.net.InetSocketAddress
+import java.util.Optional
 import java.util.concurrent.CompletableFuture
 import java.util.logging.Level
 
@@ -43,6 +46,7 @@ class SuperAuthBungee : Plugin(), Listener {
     private lateinit var auth: ProxyAuth
     private lateinit var translations: Translations
     private var antiVpn: AntiVpn? = null
+    private lateinit var gate: AttackGate
 
     override fun onEnable() {
         // Without this proxy premium players would get in with their offline UUID and lose sight of their things.
@@ -58,6 +62,7 @@ class SuperAuthBungee : Plugin(), Listener {
         antiVpn = antiVpn(config, logger::warning)
         database = openDatabase(this, config, dataFolder)
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
+        gate = AttackGate(settings.attack, AttackModeStore(database)::get)
         translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language)
         settings.authServer?.let {
             if (proxy.getServerInfo(it) == null) logger.severe("auth-server \"$it\" is not a server of this proxy: nobody can join")
@@ -78,10 +83,17 @@ class SuperAuthBungee : Plugin(), Listener {
         val connection = event.connection
         val address = (connection.socketAddress as InetSocketAddress).address
         event.registerIntent(this)
-        val vpn = antiVpn?.blocks(address) ?: CompletableFuture.completedFuture(false)
-        vpn.thenCompose { refused ->
-            if (refused) {
-                event.setReason(text(null, "kick.vpn"))
+        database.async {
+            val online = proxy.players.map { it.name to (it.socketAddress as InetSocketAddress).address }
+            Optional.ofNullable(auth.underAttack(gate, connection.name, address, online, settings.attack.queueTime.inWholeSeconds))
+        }.thenCompose { queued ->
+            val refused = queued.orElse(null)
+            if (refused != null) return@thenCompose CompletableFuture.completedFuture(refused)
+            (antiVpn?.blocks(address) ?: CompletableFuture.completedFuture(false))
+                .thenApply { vpn -> ("kick.vpn" to emptyMap<String, String>()).takeIf { vpn } }
+        }.thenCompose { refused ->
+            if (refused != null) {
+                event.setReason(text(null, refused.first, refused.second))
                 event.isCancelled = true
                 CompletableFuture.completedFuture(false)
             } else {
@@ -115,7 +127,10 @@ class SuperAuthBungee : Plugin(), Listener {
     fun onPostLogin(event: PostLoginEvent) = auth.forget(event.player)
 
     @EventHandler
-    fun onDisconnect(event: PlayerDisconnectEvent) = auth.forget(event.player)
+    fun onDisconnect(event: PlayerDisconnectEvent) {
+        auth.forget(event.player)
+        gate.left(event.player.name)
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onConnect(event: ServerConnectEvent) {
@@ -154,8 +169,8 @@ class SuperAuthBungee : Plugin(), Listener {
         }
     }
 
-    private fun text(viewer: CommandSender?, key: String): BaseComponent =
-        requireModule<TextModule>().translate(translations, viewer ?: proxy.console, key)
+    private fun text(viewer: CommandSender?, key: String, values: Map<String, String> = emptyMap()): BaseComponent =
+        requireModule<TextModule>().translate(translations, viewer ?: proxy.console, key, values)
 
     private fun say(viewer: CommandSender, key: String) = viewer.sendMessage(text(viewer, key))
 }
