@@ -65,6 +65,7 @@ Configuración del proxy (`config.yml`):
 | `/superauth cracked <nombre>` | `cracked` | Quita el modo premium |
 | `/superauth attack [on\|off\|auto]` | `attack` | [Modo bajo ataque](#modo-bajo-ataque) |
 | `/superauth scripts` | `scripts` | Editor de [scripts](#scripts) |
+| `/superauth lobby [isla\|santuario\|cristal\|here\|off\|rebuild]` | `lobby` | [Mundos de autenticación](#mundos-de-autenticación) |
 | `/superauth reload` | `reload` | Relee configuración y textos sin desconectar a nadie |
 | `/superauth migrate <sqlite\|mysql>` | `migrate` | Copia las cuentas a la otra base, sin pisar las que existan |
 
@@ -108,6 +109,23 @@ Variables: `{player}`, `{world}`, `{x}`, `{y}`, `{z}`, `{yaw}`, `{pitch}` y los 
 **PlaceholderAPI:** `%superauth_authenticated%`, `%superauth_registered%`, `%superauth_method%`, `%superauth_premium%`.
 
 **Eventos** (`cl.franciscosolis.superauth.paper.api`): `BeforeRegisterEvent`, `BeforeLoginEvent` y `BeforeCaptchaEvent`, cancelables (los dos primeros rechazan el intento; el último omite el captcha); `AfterRegisterEvent`, `AfterLoginEvent` (con `reason`) y `AfterCaptchaEvent`. Un plugin Paper que los use debe declarar `SuperAuth` como dependencia con `join-classpath: true`.
+
+## Mundos de autenticación
+
+Un lugar aparte donde los jugadores se identifican, sin inventario ni efectos; al identificarse recuperan todo (inventario, efectos, modo de juego) y vuelven a donde estaban. Se elige en el juego con `/superauth lobby` (sin argumento, menú; también hay un botón en `/superauth`):
+
+| Opción | Lugar |
+|---|---|
+| `isla` | Isla flotante con un árbol y un estanque |
+| `santuario` | Sala de piedra cerrada |
+| `cristal` | Plataforma de vidrio de noche |
+| `here` | El punto donde estás parado |
+| `off` | Cada uno donde esté (por defecto) |
+
+- Los lobbies se generan por código en los mundos `superauth_<nombre>`. Se construyen si faltan los bloques de la entrada; un mundo que no carga se aparta (`.broken-…`) y se crea de nuevo. `rebuild` reconstruye el que está en uso sin borrar lo que hayas añadido.
+- Solo quien tiene el permiso `superauth.admin.lobby` y ya se identificó puede construir en ellos.
+- Lo apartado se guarda en los datos del propio jugador: sobrevive a una caída del servidor. **Antes de quitar el plugin**, apaga o reinicia el servidor con normalidad para que se devuelva.
+- Quien entra por sesión o en modo premium no se mueve. Se guarda en `auth-spawn` de `config.yml`.
 
 ## AntiVPN
 

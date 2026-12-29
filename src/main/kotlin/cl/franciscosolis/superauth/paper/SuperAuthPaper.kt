@@ -36,6 +36,7 @@ class SuperAuthPaper : JavaPlugin() {
     private var extensions: Extensions? = null
     private lateinit var scripts: ScriptStore
     private lateinit var ops: OpGuard
+    private lateinit var stash: Stash
     /** Survives a reload: nobody has to authenticate again because of it. */
     private val state = AuthState()
     private var commands: List<String> = emptyList()
@@ -49,6 +50,7 @@ class SuperAuthPaper : JavaPlugin() {
     override fun onDisable() {
         // Before the server saves them: nobody keeps the captcha map.
         captcha?.let { server.onlinePlayers.forEach(it::cancel) }
+        if (::stash.isInitialized) server.onlinePlayers.forEach(stash::restore)
         recordPlaytimes()
         if (::ops.isInitialized) ops.restoreAll()
         logFilter?.uninstall()
@@ -62,6 +64,7 @@ class SuperAuthPaper : JavaPlugin() {
             database = openDatabase(this, config, dataFolder)
             server.messenger.registerOutgoingPluginChannel(this, "BungeeCord")
             ops = OpGuard(File(dataFolder, "suspended-ops.txt"), ServerOpList(), logger::warning).also { it.restoreAll() }
+            stash = Stash(this)
             scripts = ScriptStore(File(dataFolder, "scripts"), logger::warning)
             requireModule<PlaceholderModule>().register(this, "superauth") { player, params ->
                 player?.let { placeholder(state, it.uniqueId, params) }
@@ -118,11 +121,14 @@ class SuperAuthPaper : JavaPlugin() {
             logger.warning("Unknown blocked-actions ${settings.unknownActions}: blocking every action")
         }
         settings.unknownActionLines.forEach { logger.warning("Not an action, ignored: $it") }
+        val spawn = AuthSpawn(config, Lobbies(logger), stash, logger::warning)
+        // Now rather than when the first player arrives.
+        spawn.target()
         val users = UserRepository(database).also { this.users = it }
         val attackMode = AttackModeStore(database)
         val sessions = SessionStore(database, settings.session)
         val service = AuthService(users, AttemptLimiter(database, settings.limits), sessions, settings.passwordLength)
-        val auth = PaperAuth(this, service, state, settings, Messages(this, settings.language), database, scripts, ops)
+        val auth = PaperAuth(this, service, state, settings, Messages(this, settings.language), database, scripts, ops, spawn)
         extensions?.stop()
         extensions = auth.extensions
         // Before the commands exist, so that no password is ever logged.
@@ -132,6 +138,10 @@ class SuperAuthPaper : JavaPlugin() {
         val pinMenu = PinMenu(auth)
         server.pluginManager.registerEvents(pinMenu, this)
         server.pluginManager.registerEvents(OpRevocations(ops), this)
+        server.pluginManager.registerEvents(
+            LobbyProtection { state.isAuthenticated(it.uniqueId) && it.hasPermission(AdminAction.LOBBY.permission) },
+            this,
+        )
         val captcha = CaptchaPrompt(auth, pinMenu).also { this.captcha = it }
         server.pluginManager.registerEvents(captcha, this)
         val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha, backendAntiVpn(), backendGate(settings, attackMode))

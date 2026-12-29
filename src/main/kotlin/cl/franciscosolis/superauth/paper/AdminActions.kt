@@ -14,9 +14,10 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
+import java.util.logging.Level
 
 enum class AdminAction {
-    INFO, RELOAD, UNREGISTER, FORCELOGIN, SETPASSWORD, PREMIUM, CRACKED, MIGRATE, ATTACK, SCRIPTS;
+    INFO, RELOAD, UNREGISTER, FORCELOGIN, SETPASSWORD, PREMIUM, CRACKED, MIGRATE, ATTACK, SCRIPTS, LOBBY;
 
     val command = name.lowercase()
     val permission = "superauth.admin.$command"
@@ -214,6 +215,37 @@ class AdminActions(
                 else -> "admin.attack-auto-off"
             }
             say(sender, key, "mode" to current.name.lowercase())
+        }
+    }
+
+    /** `/superauth lobby`: a lobby, `here`, `off` or `rebuild`. */
+    fun lobby(sender: CommandSender, choice: String) {
+        if (!allowed(sender, AdminAction.LOBBY)) return
+        val lobby = Lobby.entries.find { it.id.equals(choice, ignoreCase = true) }
+        runCatching {
+            when {
+                lobby != null -> {
+                    // The world first: nothing is saved if it cannot be had.
+                    if (!auth.spawn.prepare(lobby)) return say(sender, "admin.lobby-failed")
+                    auth.spawn.set(lobbySpawn(lobby))
+                    say(sender, "admin.lobby-set", "name" to lobby.id)
+                }
+                choice.equals("here", ignoreCase = true) -> {
+                    val player = sender as? Player ?: return say(sender, "error.players-only")
+                    auth.spawn.set(place(player.location))
+                    say(sender, "admin.lobby-here")
+                }
+                choice.equals("off", ignoreCase = true) -> {
+                    auth.spawn.set("")
+                    say(sender, "admin.lobby-off")
+                }
+                choice.equals("rebuild", ignoreCase = true) ->
+                    say(sender, if (auth.spawn.rebuild()) "admin.lobby-rebuilt" else "admin.lobby-none")
+                else -> say(sender, "admin.lobby-usage")
+            }
+        }.onFailure {
+            auth.plugin.logger.log(Level.WARNING, "Could not change auth-spawn", it)
+            say(sender, "error.failed")
         }
     }
 

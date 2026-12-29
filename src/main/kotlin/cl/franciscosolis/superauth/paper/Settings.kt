@@ -130,6 +130,8 @@ class Settings(config: YamlFile) {
             "commands.superauth.name" to "superauth",
             "commands.superauth.aliases" to listOf("sauth"),
             "blocked-actions" to BLOCKED_ACTIONS,
+            // Set from the game: /superauth lobby.
+            "auth-spawn" to "",
         )
     }
 }

@@ -44,8 +44,32 @@ class AccountMenus(private val auth: PaperAuth, private val actions: AdminAction
             if (actions.has(player, AdminAction.INFO)) {
                 menu.set(ADMIN, item(player, Material.COMMAND_BLOCK, "account.admin")) { openUsers(player) }
             }
+            if (actions.has(player, AdminAction.LOBBY)) {
+                menu.set(LOBBY, item(player, Material.RESPAWN_ANCHOR, "account.lobby")) { openSpawn(player) }
+            }
             menu.open(player)
         }
+    }
+
+    /** Where players authenticate. */
+    fun openSpawn(player: Player) {
+        if (!actions.has(player, AdminAction.LOBBY)) return
+        val menu = menu(player, "lobby.title", rows = 3)
+        val choices = listOf(
+            "isla" to Material.GRASS_BLOCK,
+            "santuario" to Material.CHISELED_STONE_BRICKS,
+            "cristal" to Material.PURPLE_STAINED_GLASS,
+            "here" to Material.LODESTONE,
+            "off" to Material.BARRIER,
+            "rebuild" to Material.BRICKS,
+        )
+        choices.forEachIndexed { index, (choice, material) ->
+            menu.set(FIRST_CHOICE + index, item(player, material, "lobby.$choice")) {
+                menu.close(player)
+                actions.lobby(player, choice)
+            }
+        }
+        menu.open(player)
     }
 
     private fun changePassword(player: Player, error: Component? = null) {
@@ -197,5 +221,7 @@ class AccountMenus(private val auth: PaperAuth, private val actions: AdminAction
         const val ADMIN = 22
         const val BACK = 22
         const val SEARCH = 49
+        const val LOBBY = 26
+        const val FIRST_CHOICE = 10
     }
 }

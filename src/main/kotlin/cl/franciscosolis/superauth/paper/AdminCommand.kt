@@ -39,13 +39,18 @@ class AdminCommand(private val auth: PaperAuth, private val actions: AdminAction
             AdminAction.CRACKED -> actions.cracked(sender, rest[0])
             AdminAction.MIGRATE -> actions.migrate(sender, rest[0])
             AdminAction.ATTACK -> actions.attack(sender, rest.getOrNull(0))
+            AdminAction.LOBBY -> when {
+                rest.isNotEmpty() -> actions.lobby(sender, rest[0])
+                sender is Player && actions.has(sender, action) -> menus.openSpawn(sender)
+                else -> actions.lobby(sender, "")
+            }
             AdminAction.SCRIPTS -> (sender as? Player)?.let { scripts.open(it) } ?: auth.messages.send(sender, "error.players-only")
         }
     }
 
     private fun arguments(action: AdminAction): IntRange = when (action) {
         AdminAction.RELOAD, AdminAction.SCRIPTS -> 0..0
-        AdminAction.ATTACK -> 0..1
+        AdminAction.ATTACK, AdminAction.LOBBY -> 0..1
         AdminAction.SETPASSWORD -> 2..2
         else -> 1..1
     }
@@ -59,6 +64,7 @@ class AdminCommand(private val auth: PaperAuth, private val actions: AdminAction
             args.size != 2 || AdminAction.entries.none { actions.has(sender, it) } -> emptyList()
             args[0].equals("migrate", ignoreCase = true) -> listOf("sqlite", "mysql")
             args[0].equals("attack", ignoreCase = true) -> listOf("on", "off", "auto")
+            args[0].equals("lobby", ignoreCase = true) -> Lobby.entries.map { it.id } + listOf("here", "off", "rebuild")
             else -> Bukkit.getOnlinePlayers().map { it.name }
         }
         return options.filter { it.startsWith(args.last(), ignoreCase = true) }

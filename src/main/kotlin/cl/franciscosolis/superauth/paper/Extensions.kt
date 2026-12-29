@@ -9,7 +9,6 @@ import cl.franciscosolis.superauth.paper.api.LoginReason
 import com.google.common.io.ByteStreams
 import org.bukkit.Bukkit
 import org.bukkit.Location
-import org.bukkit.NamespacedKey
 import org.bukkit.entity.Player
 import org.bukkit.persistence.PersistentDataType
 import java.util.logging.Level
@@ -22,8 +21,7 @@ class Extensions(private val auth: PaperAuth) {
     private val text = requireModule<TextModule>()
     private val placeholders = requireModule<PlaceholderModule>()
 
-    /** Where a player was before an action took them away without having authenticated. */
-    private val origin = NamespacedKey(auth.plugin, "origin")
+    private val origin = originKey(auth.plugin)
 
     /** `false` once a reload replaced this: whatever was waiting or repeating stops. */
     private var active = true
@@ -152,10 +150,9 @@ class Extensions(private val auth: PaperAuth) {
 
     // Kept in their data: it survives leaving, and the server dying. The first place is the real one.
     private fun remember(player: Player) {
-        if (player.persistentDataContainer.has(origin)) return
-        val at = player.location
-        val place = "${at.world.name} ${at.x} ${at.y} ${at.z} ${at.yaw} ${at.pitch}"
-        player.persistentDataContainer.set(origin, PersistentDataType.STRING, place)
+        // With an auth spawn their place is already set aside, and this one is not where they were.
+        if (auth.spawn.holds(player) || player.persistentDataContainer.has(origin)) return
+        player.persistentDataContainer.set(origin, PersistentDataType.STRING, place(player.location))
     }
 
     // The proxy keeps them here until it hears they are authenticated, and needs a moment to act on it.

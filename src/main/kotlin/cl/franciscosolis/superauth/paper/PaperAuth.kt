@@ -32,6 +32,7 @@ class PaperAuth(
     private val database: Database,
     val scripts: ScriptStore,
     val ops: OpGuard,
+    val spawn: AuthSpawn,
 ) {
 
     val tasks = requireModule<TasksModule>()
@@ -45,6 +46,7 @@ class PaperAuth(
         if (state.isAuthenticated(player.uniqueId)) return
         state.authenticate(player.uniqueId)
         ops.restore(player)
+        spawn.restore(player)
         rememberStaff(player)
         tellProxy(player, attempts = PROXY_ATTEMPTS)
         val name = player.name

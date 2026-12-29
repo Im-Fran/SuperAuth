@@ -110,6 +110,8 @@ class ConnectionListener(
         auth.state.forget(player.uniqueId)
         auth.ops.restore(player)
         captcha.cancel(player)
+        // After the captcha: its map goes back first.
+        auth.spawn.restore(player)
         gate?.left(player.name)
     }
 
@@ -146,6 +148,7 @@ class ConnectionListener(
                 auth.authenticate(player, if (premium) LoginReason.PREMIUM else LoginReason.SESSION)
             } else {
                 auth.state.profiles[player.uniqueId] = Profile(registered, method.takeIf { registered }, premium = premiumAccount)
+                auth.spawn.hide(player)
                 auth.extensions.before(player, registered)
                 val asksCaptcha = auth.settings.captchaEnabled &&
                     (!registered || Random.nextDouble() < auth.settings.captchaProbability) &&
