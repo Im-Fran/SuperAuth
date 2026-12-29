@@ -2,7 +2,7 @@
 
 Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
 
-**Estado: fases 1 a 6 de 7.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md), [fase 5](docs/pruebas-fase-5.md), [fase 6](docs/pruebas-fase-6.md)).
+**Estado: las 7 fases del diseño están implementadas.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. El AntiVPN rechaza Tor, proxies y VPN. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md), [fase 5](docs/pruebas-fase-5.md), [fase 6](docs/pruebas-fase-6.md), [fase 7](docs/pruebas-fase-7.md)).
 
 ## Métodos
 
@@ -47,6 +47,7 @@ Configuración del proxy (`config.yml`):
 | `language` | `es` | |
 | `auth-server` | vacío | Si está vacío, el jugador se queda en el primer servidor al que llegue |
 | `premium.require-permission` | `false` | Con `true` hacen falta `superauth.premium` / `superauth.cracked` |
+| `antivpn.*` | activado | Ver [AntiVPN](#antivpn) |
 
 ## Mi cuenta y administración
 
@@ -102,6 +103,20 @@ Variables: `{player}`, `{world}`, `{x}`, `{y}`, `{z}`, `{yaw}`, `{pitch}` y los 
 
 **Eventos** (`cl.franciscosolis.superauth.paper.api`): `BeforeRegisterEvent`, `BeforeLoginEvent` y `BeforeCaptchaEvent`, cancelables (los dos primeros rechazan el intento; el último omite el captcha); `AfterRegisterEvent`, `AfterLoginEvent` (con `reason`) y `AfterCaptchaEvent`. Un plugin Paper que los use debe declarar `SuperAuth` como dependencia con `join-classpath: true`.
 
+## AntiVPN
+
+Antes de dejar entrar a alguien, SuperAuth pregunta a [relaysniff](https://github.com/Im-Fran/relaysniff) por su IP y expulsa a quien llegue por Tor, un proxy o una VPN. **Las IP de los jugadores se envían a ese servicio**; las locales y privadas no.
+
+| Clave | Por defecto | |
+|---|---|---|
+| `antivpn.enabled` | `true` | |
+| `antivpn.url` | `https://relaysniff-dev.franciscosolis.cl` | Es el ambiente de desarrollo: cambia a `https://relaysniff.franciscosolis.cl` cuando esté desplegado |
+| `antivpn.block` | `tor`, `proxy`, `vpn` | También existe `hosting` |
+
+Con un proxy, la consulta la hace **el proxy**: instala SuperAuth en él y configura estas claves allí. El servidor detrás no consulta y lo avisa al arrancar.
+
+Si el servicio no responde en 2 segundos o responde otra cosa, **se deja entrar** y queda un aviso en el log (uno cada 5 minutos). Las respuestas se guardan 1 hora. El servicio admite 30 consultas cada 10 segundos y 120 por minuto: durante una avalancha de IP distintas, las que excedan entran sin comprobar.
+
 ## Requisitos
 
 - Java 25
@@ -139,6 +154,7 @@ Si otro plugin ya usa uno de esos nombres, sin identificarse solo funciona la fo
 | `database.type` | `sqlite` | `mysql` para compartir cuentas entre servidores |
 | `auth.method` | `dialog` | `dialog`, `gui` o `commands` |
 | `premium.autologin` | `false` | Sin clave para las cuentas premium verificadas por el proxy |
+| `antivpn.*` | activado | Solo sin proxy; ver [AntiVPN](#antivpn) |
 | `captcha.enabled` / `login-probability` / `attempts` | `true` / `1.0` / `3` | La probabilidad solo vale al iniciar sesión, de `0` a `1` |
 | `password.min-length` / `max-length` | `8` / `64` | |
 | `attempts.max-per-ip` / `lock-minutes` | `5` / `15` | Por cuenta e IP |
