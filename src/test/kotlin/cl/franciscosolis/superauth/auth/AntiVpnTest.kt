@@ -9,6 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 
 class AntiVpnTest {
@@ -37,7 +39,8 @@ class AntiVpnTest {
     @AfterTest
     fun stop() = server.stop(0)
 
-    private fun antiVpn(url: String = this.url) = AntiVpn(url, listOf("Tor", "proxy", "vpn"), 500.milliseconds) { warnings += it }
+    private fun antiVpn(url: String = this.url, cacheTime: Duration = 1.hours) =
+        AntiVpn(url, listOf("Tor", "proxy", "vpn"), 500.milliseconds, cacheTime) { warnings += it }
 
     private fun AntiVpn.check(address: InetAddress = public) = blocks(address).join()
 
@@ -67,6 +70,27 @@ class AntiVpnTest {
         assertFalse(antiVpn.check())
         status = 200
         assertTrue(antiVpn.check())
+    }
+
+    @Test
+    fun `keeps to the last answer when asking again fails`() {
+        val antiVpn = antiVpn(cacheTime = Duration.ZERO)
+        assertTrue(antiVpn.check())
+        status = 429
+        assertTrue(antiVpn.check())
+        status = 200
+        body = """{"categories":[]}"""
+        assertFalse(antiVpn.check())
+        assertEquals(3, requests.size)
+    }
+
+    @Test
+    fun `asks once for connections that arrive together`() {
+        delay = 200
+        val antiVpn = antiVpn()
+        val checks = List(5) { antiVpn.blocks(public) }
+        assertTrue(checks.all { it.join() })
+        assertEquals(1, requests.size)
     }
 
     @Test

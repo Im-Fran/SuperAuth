@@ -115,7 +115,7 @@ Antes de dejar entrar a alguien, SuperAuth pregunta a [relaysniff](https://githu
 
 Con un proxy, la consulta la hace **el proxy**: instala SuperAuth en él y configura estas claves allí. El servidor detrás no consulta y lo avisa al arrancar.
 
-Si el servicio no responde en 2 segundos o responde otra cosa, **se deja entrar** y queda un aviso en el log (uno cada 5 minutos). Las respuestas se guardan 1 hora. El servicio admite 30 consultas cada 10 segundos y 120 por minuto: durante una avalancha de IP distintas, las que excedan entran sin comprobar.
+Las respuestas se guardan 1 hora. Si el servicio no responde en 2 segundos o responde otra cosa, se aplica la última respuesta que hubiera sobre esa IP y, si no hay ninguna, **se deja entrar**; queda un aviso en el log (uno cada 5 minutos). El servicio admite 30 consultas cada 10 segundos y 120 por minuto: durante una avalancha de IP distintas, las que excedan entran sin comprobar.
 
 ## Requisitos
 

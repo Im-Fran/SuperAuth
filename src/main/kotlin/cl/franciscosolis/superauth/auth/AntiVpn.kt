@@ -10,6 +10,7 @@ import java.net.http.HttpResponse
 import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -35,18 +36,19 @@ fun antiVpn(config: YamlFile, warn: (String) -> Unit): AntiVpn? =
     )
 
 private const val CACHE_SIZE = 10_000
-private val CACHE_TIME = 1.hours
 /** Between two warnings, so that an outage does not flood the log. */
 private val WARNING_GAP = 5.minutes
 
 /**
  * Asks relaysniff (https://github.com/Im-Fran/relaysniff) whether an address is in one of the
- * [blocked] categories. Without an answer in [timeout] the address is let in.
+ * [blocked] categories. Without an answer in [timeout] it keeps to the last one it had about the
+ * address, and lets it in if there is none.
  */
 class AntiVpn(
     url: String,
     blocked: Collection<String>,
     private val timeout: Duration = 2.seconds,
+    private val cacheTime: Duration = 1.hours,
     private val warn: (String) -> Unit,
 ) {
 
@@ -65,20 +67,24 @@ class AntiVpn(
         },
     )
 
+    /** Connections from one address that arrive together share one question. */
+    private val asking = ConcurrentHashMap<InetAddress, CompletableFuture<Boolean>>()
+
     /** Whether to refuse [address]. The future never fails. */
     fun blocks(address: InetAddress): CompletableFuture<Boolean> {
         if (isLocal(address)) return CompletableFuture.completedFuture(false)
-        cache[address]?.takeIf { it.at.elapsedNow() < CACHE_TIME }?.let { return CompletableFuture.completedFuture(refuses(it)) }
-        return runCatching { ask(address) }
+        val known = cache[address]
+        if (known != null && known.at.elapsedNow() < cacheTime) return CompletableFuture.completedFuture(refuses(known))
+        val result = CompletableFuture<Boolean>()
+        asking.putIfAbsent(address, result)?.let { return it }
+        runCatching { ask(address) }
             .getOrElse { CompletableFuture.failedFuture(it) }
-            .thenApply { answer ->
-                cache[address] = answer
-                refuses(answer)
+            .whenComplete { answer, error ->
+                if (error == null) cache[address] = answer else failed(error)
+                asking.remove(address)
+                result.complete((answer ?: known)?.let(::refuses) == true)
             }
-            .exceptionally {
-                failed(it)
-                false
-            }
+        return result
     }
 
     private fun refuses(answer: Answer) = answer.categories.any { it in blocked }
@@ -101,7 +107,7 @@ class AntiVpn(
     private fun failed(cause: Throwable) {
         if (warned?.let { it.elapsedNow() < WARNING_GAP } == true) return
         warned = TimeSource.Monotonic.markNow()
-        warn("AntiVPN: no answer from $endpoint, letting players in: ${cause.cause ?: cause}")
+        warn("AntiVPN: no answer from $endpoint, letting in whoever it has no earlier answer about: ${cause.cause ?: cause}")
     }
 
     /** relaysniff only lists public addresses: no need to tell it about the rest. */
