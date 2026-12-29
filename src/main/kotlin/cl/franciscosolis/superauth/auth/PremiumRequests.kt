@@ -21,10 +21,7 @@ class PremiumRequests(
     }
 
     fun request(name: String, ip: String) {
-        database.transaction {
-            update("DELETE FROM superauth_premium WHERE name_key = ?", key(name))
-            update("INSERT INTO superauth_premium VALUES (?, ?, ?)", key(name), ip, clock() + DURATION.inWholeMilliseconds)
-        }
+        database.update("REPLACE INTO superauth_premium VALUES (?, ?, ?)", key(name), ip, clock() + DURATION.inWholeMilliseconds)
     }
 
     /** Whether [name] asked from [ip] a moment ago. It counts only once. */

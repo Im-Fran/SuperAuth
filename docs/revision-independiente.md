@@ -23,10 +23,12 @@ Tres fallos en las correcciones anteriores, ya resueltos (129 pruebas):
 
 Una segunda pasada encontró que un `/deop` por RCON o dentro de `execute … run` no se veía; corregido y cubierto por pruebas (130). Un `/deop` dentro de una función o hecho por un plugin sin comando sigue sin detectarse.
 
-## Pendiente (menores)
-1. El modo `auto` no avisa en el log al encenderse ni dice si está activo, y los reintentos lo prolongan.
-2. `setpassword` y `unregister` solo expulsan en el servidor donde se escriben.
-3. Bajar `password.max-length` deja fuera del diálogo a quien tenga una clave más larga.
-4. Con un mundo con espacios en el nombre, `lastlocation` pierde la posición.
-5. Posible interbloqueo en MySQL si dos jugadores entran a la vez (inferido, sin reproducir).
-6. Tras `reload`, quien se está identificando conserva el temporizador anterior.
+## Menores, corregidos
+| Fallo | Corrección | Comprobado |
+|---|---|---|
+| El modo `auto` no avisaba ni decía si estaba activo, y los reintentos lo prolongaban | Aviso en el log, `/superauth attack` dice si está activo, y repetir nombre e IP cuenta una vez por minuto | Pruebas; log y comando en Paper solo |
+| `setpassword` y `unregister` solo expulsaban en el propio servidor (también `premium` y `cracked`) | Se pide al proxy con `KickPlayer`; sin nadie en el servidor para enviarlo, se avisa a quien escribió el comando | Pruebas; **sin probar con dos servidores** |
+| Bajar `password.max-length` dejaba fuera del diálogo las claves más largas | Los campos de la clave actual admiten hasta 256 | Pruebas |
+| `lastlocation` perdía la posición en mundos con espacios | Se leen los números desde el final | Pruebas |
+| Posible interbloqueo en MySQL al entrar dos a la vez | `REPLACE INTO` en vez de `DELETE` e `INSERT` | Pruebas existentes; el interbloqueo no se reprodujo |
+| Tras `reload`, quien se identificaba conservaba el temporizador anterior | Cada petición de clave anula los temporizadores anteriores | Pruebas; recarga en Paper solo |

@@ -3,6 +3,7 @@ package cl.franciscosolis.superauth.auth
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
 import java.net.InetAddress
 import java.util.Locale
+import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -51,6 +52,7 @@ fun attackLimits(config: YamlFile) = AttackLimits(
 /** How long someone admitted counts as inside before they show up as online. */
 private val JOINING_TIME = 30.seconds
 private val WINDOW = 1.minutes
+private val REPORT_EVERY = 10.seconds
 
 /**
  * The "under attack" mode: who gets in, and the queue of each range of addresses (/24, or /64 of
@@ -59,7 +61,9 @@ private val WINDOW = 1.minutes
 class AttackGate(
     private val limits: AttackLimits,
     private val mode: () -> AttackMode,
-    private val time: TimeSource = TimeSource.Monotonic,
+    private val time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    /** Under `auto`, a flood began (`starting`) or goes on, and for how long it keeps the mode on. */
+    private val onFlood: (starting: Boolean, remaining: Duration) -> Unit = { _, _ -> },
 ) {
 
     private class Range {
@@ -73,8 +77,11 @@ class AttackGate(
     }
 
     private val ranges = mutableMapOf<String, Range>()
-    private val connections = ArrayDeque<TimeMark>()
-    private var lastFlood: TimeMark? = null
+    /** Who connected within the last [WINDOW], by name and address: trying again is not one more. */
+    private val connections = LinkedHashMap<Pair<String, InetAddress>, TimeMark>()
+    private var lastFlood: ComparableTimeMark? = null
+    /** The flood [onFlood] last heard of. */
+    private var reported: ComparableTimeMark? = null
 
     /**
      * [playtime] of the account with [name], or `null` if there is none. [online] are the players
@@ -82,15 +89,30 @@ class AttackGate(
      */
     fun check(name: String, address: InetAddress, playtime: Duration?, online: List<Pair<String, InetAddress>>): Verdict {
         val asked = mode()
-        synchronized(this) {
+        val key = name.lowercase(Locale.ROOT)
+        var news: Pair<Boolean, Duration>? = null
+        val verdict = synchronized(this) {
             // Counted whatever the mode: `auto` may be chosen in the middle of an attack.
-            count()
-            val active = asked == AttackMode.ON ||
-                asked == AttackMode.AUTO && lastFlood?.let { it.elapsedNow() < limits.autoTime } == true
-            if (!active) return Verdict.Allowed
-            if (playtime == null || playtime < limits.minPlaytime) return Verdict.Unknown
-            return admit(name.lowercase(Locale.ROOT), range(address), online)
+            count(key to address)
+            val flood = lastFlood?.takeIf { it.elapsedNow() < limits.autoTime }
+            if (asked == AttackMode.AUTO && flood != null) news = news(flood)
+            val active = asked == AttackMode.ON || asked == AttackMode.AUTO && flood != null
+            when {
+                !active -> Verdict.Allowed
+                playtime == null || playtime < limits.minPlaytime -> Verdict.Unknown
+                else -> admit(key, range(address), online)
+            }
         }
+        news?.let { onFlood(it.first, it.second) }
+        return verdict
+    }
+
+    // Every few seconds at most: whoever listens writes to the database.
+    private fun news(flood: ComparableTimeMark): Pair<Boolean, Duration>? {
+        val since = reported?.let { flood - it }
+        if (since != null && since < REPORT_EVERY) return null
+        reported = flood
+        return (since == null || since >= limits.autoTime) to limits.autoTime - flood.elapsedNow()
     }
 
     /** [name] is no longer joining: they left. */
@@ -100,12 +122,13 @@ class AttackGate(
         ranges.values.forEach { it.joining -= key }
     }
 
-    private fun count() {
-        connections.removeAll { it.elapsedNow() >= WINDOW }
-        connections.addLast(time.markNow())
+    private fun count(who: Pair<String, InetAddress>) {
+        connections.values.removeAll { it.elapsedNow() >= WINDOW }
+        if (who in connections) return
+        connections[who] = time.markNow()
         if (connections.size >= limits.autoPerMinute) {
             lastFlood = time.markNow()
-            connections.removeFirst()
+            connections.remove(connections.keys.first())
         }
     }
 

@@ -36,4 +36,18 @@ class AuthStateTest {
         state.forget(id)
         assertFalse(state.captchaPassed(id))
     }
+
+    @Test
+    fun `drops the timers of an earlier welcome`() {
+        val state = AuthState()
+        val id = java.util.UUID.randomUUID()
+        val first = state.newTurn(id)
+        state.forget(id)
+        val second = state.newTurn(id)
+
+        assertFalse(state.isTurn(id, first))
+        assertTrue(state.isTurn(id, second))
+        state.forget(id)
+        assertFalse(state.isTurn(id, second))
+    }
 }

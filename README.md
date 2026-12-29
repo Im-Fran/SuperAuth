@@ -70,6 +70,8 @@ Configuración del proxy (`config.yml`):
 
 Los operadores tienen todos (`superauth.admin.*`). Sobre la cuenta de un operador o de alguien con permisos de administración solo pueden actuar un operador o la consola. La cuenta recuerda que alguien fue del equipo, en cualquier servidor que comparta la base: un permiso recién dado protege cuando la persona entra una vez, y quitarlo no borra la marca (solo un operador o la consola pueden actuar sobre ella).
 
+Con un proxy, las expulsiones de `unregister`, `setpassword`, `premium` y `cracked` alcanzan a quien está en otro servidor, siempre que haya alguien conectado en el servidor donde se escribe el comando.
+
 `reload` no cambia de base de datos: para eso hay que reiniciar. Para migrar, escribe los datos de la otra base en `database.*`, ejecuta `reload` y `migrate`, cambia `database.type` y reinicia.
 
 ## Acciones, títulos, placeholders y eventos
@@ -123,7 +125,7 @@ Las respuestas se guardan 1 hora. Si el servicio no responde en 2 segundos o res
 
 ## Modo bajo ataque
 
-`/superauth attack on|off|auto` (permiso `superauth.admin.attack`; sin argumento dice el modo). En `auto`, el inicial, se enciende solo cuando llegan muchas conexiones y se apaga cuando paran. Mientras está activo:
+`/superauth attack on|off|auto` (permiso `superauth.admin.attack`; sin argumento dice el modo). En `auto`, el inicial, se enciende solo cuando llegan muchas conexiones y se apaga cuando paran. Repetir nombre e IP cuenta como una sola conexión por minuto. Al encenderse solo avisa en el log, y el comando sin argumento dice si está activo. Mientras está activo:
 
 - **Solo entran cuentas con tiempo de juego.** Los desconocidos y las cuentas recientes se rechazan.
 - **Cada rango de IP** (/24, o /64 en IPv6) tiene un máximo de jugadores dentro y de entradas por minuto.

@@ -132,10 +132,9 @@ class Extensions(private val auth: PaperAuth) {
                 player.teleport(Location(world, action.x, action.y, action.z, action.yaw, action.pitch))
             }
             Action.LastLocation -> {
-                val parts = player.persistentDataContainer.get(origin, PersistentDataType.STRING)?.split(' ') ?: return
-                val world = Bukkit.getWorld(parts[0]) ?: return
-                val (x, y, z) = parts.subList(1, 4).map(String::toDouble)
-                player.teleport(Location(world, x, y, z, parts[4].toFloat(), parts[5].toFloat()))
+                val (name, at) = player.persistentDataContainer.get(origin, PersistentDataType.STRING)?.let(::parsePlace) ?: return
+                val world = Bukkit.getWorld(name) ?: return
+                player.teleport(Location(world, at[0], at[1], at[2], at[3].toFloat(), at[4].toFloat()))
                 player.persistentDataContainer.remove(origin)
             }
             is Action.Server -> {

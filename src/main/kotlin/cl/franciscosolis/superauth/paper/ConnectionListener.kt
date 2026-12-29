@@ -121,6 +121,7 @@ class ConnectionListener(
         val name = player.name
         val ip = player.ip
         val uuid = player.uniqueId
+        val turn = auth.state.newTurn(uuid)
         val resumable = resume && mayResume(player.address!!.address, player.isOp || auth.ops.isSuspended(uuid))
         // Before anything else can happen: they may not be who they say.
         auth.ops.suspend(player)
@@ -150,10 +151,10 @@ class ConnectionListener(
                     (!registered || Random.nextDouble() < auth.settings.captchaProbability) &&
                     BeforeCaptchaEvent(player).callEvent()
                 if (asksCaptcha) {
-                    captcha.start(player, method) { prompt(player, method, registered) }
+                    captcha.start(player, method) { prompt(player, method, registered, turn) }
                 } else {
                     auth.state.passCaptcha(player.uniqueId)
-                    prompt(player, method, registered)
+                    prompt(player, method, registered, turn)
                 }
             }
         }
@@ -164,24 +165,25 @@ class ConnectionListener(
             }
         }
         auth.tasks.runFor(auth.plugin, player, delay = auth.settings.maxTime) {
-            if (!auth.state.isAuthenticated(player.uniqueId)) player.kick(auth.messages.get("kick.timeout", player))
+            val late = auth.state.isTurn(uuid, turn) && !auth.state.isAuthenticated(uuid)
+            if (late) player.kick(auth.messages.get("kick.timeout", player))
         }
     }
 
-    private fun prompt(player: Player, method: AuthMethod, registered: Boolean) {
+    private fun prompt(player: Player, method: AuthMethod, registered: Boolean, turn: Long) {
         auth.extensions.during(player, registered)
         when (method) {
             AuthMethod.GUI -> pinMenu.open(player, registered)
             AuthMethod.DIALOG -> dialog.open(player, registered)
-            AuthMethod.COMMANDS -> remind(player, registered)
+            AuthMethod.COMMANDS -> remind(player, registered, turn)
         }
     }
 
     // Stops by itself once they authenticate; the server drops it when they leave.
-    private fun remind(player: Player, registered: Boolean) {
-        if (auth.state.isAuthenticated(player.uniqueId)) return
+    private fun remind(player: Player, registered: Boolean, turn: Long) {
+        if (!auth.state.isTurn(player.uniqueId, turn) || auth.state.isAuthenticated(player.uniqueId)) return
         val command = if (registered) auth.settings.login else auth.settings.register
         auth.messages.send(player, if (registered) "login.usage" else "register.usage", mapOf("command" to command.name))
-        auth.tasks.runFor(auth.plugin, player, delay = auth.settings.reminder) { remind(player, registered) }
+        auth.tasks.runFor(auth.plugin, player, delay = auth.settings.reminder) { remind(player, registered, turn) }
     }
 }

@@ -8,6 +8,9 @@ import cl.franciscosolis.superauth.auth.AuthService
 import cl.franciscosolis.superauth.auth.PremiumRequest
 import cl.franciscosolis.superauth.auth.isValidName
 import cl.franciscosolis.superauth.paper.api.LoginReason
+import com.google.common.io.ByteStreams
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -32,6 +35,26 @@ fun isProtectedFrom(sender: CommandSender, name: String, suspendedOps: Collectio
     if (suspendedOps.any { it.equals(name, ignoreCase = true) }) return true
     val online = Bukkit.getPlayerExact(name) ?: return false
     return AdminAction.entries.any { online.hasPermission(it.permission) }
+}
+
+/**
+ * Kicks [name] from here or, behind a proxy, from whatever server they are on: the proxy is asked
+ * through [send], which needs a player here to carry the message. Returns `false` if there is none.
+ */
+fun kickAnywhere(name: String, reason: Component, proxied: Boolean, send: (Player, ByteArray) -> Unit): Boolean {
+    Bukkit.getPlayerExact(name)?.let {
+        it.kick(reason)
+        return true
+    }
+    if (!proxied) return true
+    val carrier = Bukkit.getOnlinePlayers().firstOrNull() ?: return false
+    val message = ByteStreams.newDataOutput().apply {
+        writeUTF("KickPlayer")
+        writeUTF(name)
+        writeUTF(LegacyComponentSerializer.legacySection().serialize(reason))
+    }
+    send(carrier, message.toByteArray())
+    return true
 }
 
 /**
@@ -99,7 +122,7 @@ class AdminActions(
         onAccount(sender, AdminAction.UNREGISTER, name, { administration.unregister(name) }) { removed ->
             if (!removed) return@onAccount say(sender, "error.no-account")
             say(sender, "admin.unregistered", "name" to name)
-            kick(name, "kick.unregistered")
+            kick(sender, name, "kick.unregistered")
             done()
         }
 
@@ -110,7 +133,7 @@ class AdminActions(
                 AuthResult.Success -> {
                     say(sender, "admin.password-set", "name" to name)
                     // Whoever is using the account right now may be why the password changes.
-                    if (!sender.name.equals(name, ignoreCase = true)) kick(name, "kick.password-changed")
+                    if (!sender.name.equals(name, ignoreCase = true)) kick(sender, name, "kick.password-changed")
                 }
                 AuthResult.NotRegistered -> say(sender, "error.no-account")
                 AuthResult.NotAPin -> say(sender, "error.pin")
@@ -124,7 +147,7 @@ class AdminActions(
             when (result) {
                 PremiumRequest.QUEUED -> {
                     say(sender, "admin.premium-queued", "name" to name)
-                    kick(name, "kick.premium-verify")
+                    kick(sender, name, "kick.premium-verify")
                 }
                 PremiumRequest.NOT_REGISTERED -> say(sender, "error.no-account")
                 PremiumRequest.ALREADY_PREMIUM -> say(sender, "admin.already-premium")
@@ -136,7 +159,7 @@ class AdminActions(
         onAccount(sender, AdminAction.CRACKED, name, { administration.cracked(name) }) { changed ->
             if (!changed) return@onAccount say(sender, "admin.not-premium")
             say(sender, "admin.cracked", "name" to name)
-            kick(name, "kick.cracked")
+            kick(sender, name, "kick.cracked")
             done()
         }
 
@@ -183,12 +206,23 @@ class AdminActions(
         }
         auth.global(sender, {
             chosen?.let(attackMode::set)
-            attackMode.get()
-        }) { say(sender, "admin.attack", "mode" to it.name.lowercase()) }
+            attackMode.get().let { it to (it == AttackMode.AUTO && attackMode.isFlooded()) }
+        }) { (current, flooded) ->
+            val key = when {
+                current != AttackMode.AUTO -> "admin.attack"
+                flooded -> "admin.attack-auto-on"
+                else -> "admin.attack-auto-off"
+            }
+            say(sender, key, "mode" to current.name.lowercase())
+        }
     }
 
-    private fun kick(name: String, key: String) {
-        Bukkit.getPlayerExact(name)?.let { it.kick(auth.messages.get(key, it)) }
+    private fun kick(sender: CommandSender, name: String, key: String) {
+        val reason = auth.messages.get(key, Bukkit.getPlayerExact(name) ?: sender)
+        val reached = kickAnywhere(name, reason, Bukkit.getServer().serverConfig.isProxyEnabled) { carrier, message ->
+            carrier.sendPluginMessage(auth.plugin, "BungeeCord", message)
+        }
+        if (!reached) say(sender, "admin.kick-unreached", "name" to name)
     }
 
     private fun say(sender: CommandSender, key: String, vararg values: Pair<String, String>) =

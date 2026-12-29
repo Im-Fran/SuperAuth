@@ -13,6 +13,7 @@ import cl.franciscosolis.superauth.auth.AttackGate
 import cl.franciscosolis.superauth.auth.AttackModeStore
 import cl.franciscosolis.superauth.auth.AttemptLimiter
 import cl.franciscosolis.superauth.auth.antiVpn
+import cl.franciscosolis.superauth.auth.attackGate
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.copyUsers
 import cl.franciscosolis.superauth.auth.AuthService
@@ -163,7 +164,7 @@ class SuperAuthPaper : JavaPlugin() {
     }
 
     private fun backendGate(settings: Settings, mode: AttackModeStore) =
-        if (server.serverConfig.isProxyEnabled) null else AttackGate(settings.attack, mode::get)
+        if (server.serverConfig.isProxyEnabled) null else attackGate(settings.attack, mode, logger::warning)
 
     // Behind a proxy the addresses are checked there, before they get here.
     private fun backendAntiVpn() = antiVpn(config, logger::warning)?.let {

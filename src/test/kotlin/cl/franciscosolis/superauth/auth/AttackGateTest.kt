@@ -101,4 +101,37 @@ class AttackGateTest {
         time += 2.minutes
         assertEquals(Verdict.Allowed, join("later", playtime = null))
     }
+
+    @Test
+    fun `is not turned on or kept on by one who retries`() {
+        mode = AttackMode.AUTO
+        repeat(20) { assertEquals(Verdict.Allowed, join("same", playtime = null)) }
+        repeat(4) { join("p$it", ip(1, net = it), playtime = null) }
+        assertEquals(Verdict.Unknown, join("new", playtime = null))
+        repeat(66) {
+            time += 10.seconds
+            join("same", playtime = null)
+        }
+        assertEquals(Verdict.Allowed, join("same", playtime = null))
+    }
+
+    @Test
+    fun `says when it turns on by itself and how long it has left`() {
+        mode = AttackMode.AUTO
+        val told = mutableListOf<Pair<Boolean, kotlin.time.Duration>>()
+        val gate = AttackGate(limits, { mode }, time) { starting, left -> told += starting to left }
+        var bots = 0
+        fun bot() = gate.check("bot${bots++}", ip(1), null, online)
+
+        repeat(4) { bot() }
+        assertEquals(emptyList(), told)
+        repeat(3) { bot() }
+        assertEquals(listOf(true to 10.minutes), told)
+        time += 20.seconds
+        bot()
+        assertEquals(false to 10.minutes, told.last())
+        time += 11.minutes
+        repeat(5) { bot() }
+        assertEquals(true to 10.minutes, told.last())
+    }
 }

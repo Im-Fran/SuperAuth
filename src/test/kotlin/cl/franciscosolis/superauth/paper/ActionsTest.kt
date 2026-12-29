@@ -54,4 +54,12 @@ class ActionsTest {
         listOf("Fran", "-90", "world_nether", "minecraft:vip.1").forEach { assertTrue(isSafeArgument(it), it) }
         listOf("", "a b", "@a", "x{y}", "\"q\"", "line\nbreak").forEach { assertFalse(isSafeArgument(it), it) }
     }
+
+    @Test
+    fun `remembers a place in a world with spaces in its name`() {
+        assertEquals("my world" to listOf(1.5, 64.0, -2.0, 90.0, 0.0), parsePlace("my world 1.5 64.0 -2.0 90.0 0.0"))
+        assertEquals("world", parsePlace("world 1 2 3 4 5")?.first)
+        assertNull(parsePlace("1 2 3 4 5"))
+        assertNull(parsePlace("world a 2 3 4 5"))
+    }
 }

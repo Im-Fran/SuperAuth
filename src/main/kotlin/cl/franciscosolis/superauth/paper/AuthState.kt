@@ -3,6 +3,7 @@ package cl.franciscosolis.superauth.paper
 import cl.franciscosolis.superauth.auth.AuthMethod
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /** What the database said about a connected player. */
 data class Profile(val registered: Boolean, val method: AuthMethod?, val premium: Boolean)
@@ -45,7 +46,16 @@ class AuthState {
         busy -= id
     }
 
+    private val turns = ConcurrentHashMap<UUID, Long>()
+    private val nextTurn = AtomicLong()
+
+    /** For the timers of who is being asked to authenticate: a new one puts an end to the earlier ones. */
+    fun newTurn(id: UUID): Long = nextTurn.incrementAndGet().also { turns[id] = it }
+
+    fun isTurn(id: UUID, turn: Long): Boolean = turns[id] == turn
+
     fun forget(id: UUID) {
+        turns -= id
         authenticated -= id
         busy -= id
         solved -= id

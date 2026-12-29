@@ -16,6 +16,7 @@ import cl.franciscosolis.superauth.auth.AttackModeStore
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.antiVpn
+import cl.franciscosolis.superauth.auth.attackGate
 import cl.franciscosolis.superauth.auth.openDatabase
 import cl.franciscosolis.superauth.proxy.PROXY_TEXTS
 import cl.franciscosolis.superauth.proxy.ProxyAuth
@@ -69,7 +70,7 @@ class SuperAuthVelocity @Inject constructor(
         antiVpn = antiVpn(config, logger::warn)
         database = openDatabase(this, config, dataDirectory.toFile())
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
-        gate = AttackGate(settings.attack, AttackModeStore(database)::get)
+        gate = attackGate(settings.attack, AttackModeStore(database), logger::warn)
         translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language)
         authServerProblem(settings.authServer, server.allServers.map { it.serverInfo.name })?.let { error(it) }
         requireModule<MessagingModule>().listen(this, "auth") { source, _ ->

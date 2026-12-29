@@ -8,6 +8,11 @@ import net.kyori.adventure.text.Component
 import org.bukkit.entity.Player
 import kotlin.time.Duration.Companion.seconds
 
+/** A login takes passwords from when `password.max-length` allowed longer ones. */
+fun passwordFieldLength(login: Boolean, max: Int): Int = if (login) maxOf(max, LONGEST_PASSWORD) else max
+
+private const val LONGEST_PASSWORD = 256
+
 /** The native dialog that registers or logs in. It cannot be dismissed, only answered or left. */
 class DialogPrompt(private val auth: PaperAuth) {
 
@@ -17,7 +22,7 @@ class DialogPrompt(private val auth: PaperAuth) {
     fun open(player: Player, registered: Boolean, error: Component? = null) {
         if (auth.state.isAuthenticated(player.uniqueId)) return
         fun text(key: String) = auth.messages.get(key, player)
-        val length = auth.settings.passwordLength.last
+        val length = passwordFieldLength(registered, auth.settings.passwordLength.last)
         val title = text(if (registered) "dialog.login" else "dialog.register")
         val fields = buildList {
             add(FormField.Text("password", text("dialog.password"), maxLength = length))

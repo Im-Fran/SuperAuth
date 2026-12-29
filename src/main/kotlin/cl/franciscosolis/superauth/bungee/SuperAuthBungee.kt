@@ -16,6 +16,7 @@ import cl.franciscosolis.superauth.auth.AttackModeStore
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.antiVpn
+import cl.franciscosolis.superauth.auth.attackGate
 import cl.franciscosolis.superauth.auth.openDatabase
 import cl.franciscosolis.superauth.proxy.BUNGEE_TEXTS
 import cl.franciscosolis.superauth.proxy.ProxyAuth
@@ -63,7 +64,7 @@ class SuperAuthBungee : Plugin(), Listener {
         antiVpn = antiVpn(config, logger::warning)
         database = openDatabase(this, config, dataFolder)
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
-        gate = AttackGate(settings.attack, AttackModeStore(database)::get)
+        gate = attackGate(settings.attack, AttackModeStore(database), logger::warning)
         translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language)
         authServerProblem(settings.authServer, proxy.servers.keys)?.let { error(it) }
         proxy.pluginManager.registerListener(this, this)

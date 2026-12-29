@@ -51,7 +51,9 @@ class AccountMenus(private val auth: PaperAuth, private val actions: AdminAction
     private fun changePassword(player: Player, error: Component? = null) {
         val length = auth.settings.passwordLength.last
         val fields = listOf("current", "new", "confirmation").map {
-            FormField.Text(it, auth.messages.get("account.field-$it", player), maxLength = length)
+            // The current one may be from when longer ones were allowed.
+            val max = passwordFieldLength(login = it == "current", max = length)
+            FormField.Text(it, auth.messages.get("account.field-$it", player), maxLength = max)
         }
         form(player, "account.password", fields, error) { values ->
             val name = player.name

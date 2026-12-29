@@ -43,6 +43,14 @@ fun parseAction(line: String): Action? {
     }
 }
 
+/** The world and the five numbers of a saved place. The world's name may have spaces. */
+fun parsePlace(text: String): Pair<String, List<Double>>? {
+    val parts = text.split(' ')
+    if (parts.size < 6) return null
+    val numbers = parts.takeLast(5).map { it.toDoubleOrNull() ?: return null }
+    return parts.dropLast(5).joinToString(" ") to numbers
+}
+
 private val VARIABLE = Regex("""\{([A-Za-z]+)}|%[A-Za-z0-9_\-]+%""")
 private val LEGACY_CODE = Regex("§.")
 

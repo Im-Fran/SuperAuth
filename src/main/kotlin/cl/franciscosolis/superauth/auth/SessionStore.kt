@@ -22,10 +22,8 @@ class SessionStore(
     }
 
     fun open(name: String, ip: String) {
-        database.transaction {
-            update("DELETE FROM superauth_sessions WHERE name_key = ? AND ip = ?", key(name), ip)
-            update("INSERT INTO superauth_sessions VALUES (?, ?, ?)", key(name), ip, clock() + duration.inWholeMilliseconds)
-        }
+        // One statement: DELETE then INSERT deadlocks in MySQL when two players join at once.
+        database.update("REPLACE INTO superauth_sessions VALUES (?, ?, ?)", key(name), ip, clock() + duration.inWholeMilliseconds)
     }
 
     /** Extends the session of [name] on [ip], if it has not been closed. */
