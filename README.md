@@ -267,5 +267,3 @@ Los textos están en `plugins/SuperAuth/lang/`.
 - **PIN:** son 10 000 combinaciones. Con los límites por defecto, quien cambie de IP puede probar 480 al día contra una cuenta. Usa `dialog` si eso es demasiado.
 - **Sesiones:** quien comparta la IP pública del dueño puede entrar en su cuenta durante `session.seconds`. Desactívalas con `session.enabled: false` si hay redes compartidas (colegios, cibercafés).
 - **Detrás de un proxy:** activa el reenvío de IP. Sin él todos parecen la misma IP. Los servidores no deben ser accesibles desde fuera, y en Velocity `log-command-executions` debe seguir en `false` para que las claves no queden en sus logs.
-
-Ver [el diseño](docs/superpowers/specs/2026-12-28-superauth-design.md) y [la revisión del SuperAuth anterior](docs/revision-superauth-antiguo.md).

@@ -21,8 +21,6 @@ El jar queda en `build/libs/`. Para probarlo, cópialo junto a SimpleCoreAPI en 
 | `proxy/` | Lo que deciden igual Velocity y BungeeCord |
 | `velocity/`, `bungee/` | Cada proxy |
 
-Los diseños y planes están en `docs/superpowers/`.
-
 ## Cambios
 
 - Crea una rama desde `dev`: `im-fran/<tipo>/<descripcion-kebab>` (o `<tipo>/<descripcion>` si no eres del equipo).
