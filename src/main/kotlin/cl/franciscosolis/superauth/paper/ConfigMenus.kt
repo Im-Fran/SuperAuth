@@ -13,6 +13,7 @@ import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuModule
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
+import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
@@ -90,7 +91,7 @@ class ConfigMenus(
                     else -> value.toString()
                 }
                 ask(player, key, initial) { typed ->
-                    val parsed = parseSetting(key, typed) { config[it] }
+                    val parsed = parseSetting(key, typed, { config[it] }) { Bukkit.getCommandMap().getCommand(it) != null }
                     if (parsed == null) {
                         auth.messages.send(player, "config.invalid")
                         openCategory(player, category)

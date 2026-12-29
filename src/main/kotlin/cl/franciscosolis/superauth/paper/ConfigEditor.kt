@@ -27,6 +27,9 @@ private val RANGES: Map<String, IntRange> = mapOf(
     "database.port" to 1..65535,
     "attack.queue-seconds" to 5..3600,
     "attack.min-playtime-minutes" to 0..1_000_000,
+    // Higher, and there would be no limit left to speak of.
+    "attempts.max-per-ip" to 1..100,
+    "attempts.max-per-account" to 1..1000,
 )
 
 private val ANY_COUNT = 1..1_000_000
@@ -40,7 +43,13 @@ private fun words(typed: String) = typed.split(',').map { it.trim() }.filter { i
  * Whatever passes here must not stop the plugin from starting: a reload that fails shuts the server
  * down.
  */
-fun parseSetting(key: String, typed: String, current: (String) -> Any?): Any? {
+fun parseSetting(
+    key: String,
+    typed: String,
+    current: (String) -> Any?,
+    /** Whether the server has a command of this name. */
+    taken: (String) -> Boolean = { false },
+): Any? {
     val text = typed.trim()
     return when (Settings.DEFAULTS[key]) {
         is Boolean -> text.toBooleanStrictOrNull()
@@ -53,10 +62,10 @@ fun parseSetting(key: String, typed: String, current: (String) -> Any?): Any? {
         }
         is Double -> text.toDoubleOrNull()?.takeIf { it in 0.0..1.0 }
         is List<*> -> words(text).takeIf { key.startsWith("commands.").not() }
-            ?: words(text.lowercase()).takeIf { names -> names.all { isFreeCommand(key, it, current) } }
+            ?: words(text.lowercase()).takeIf { names -> names.all { isFreeCommand(key, it, current, taken) } }
         else -> when {
             key in SETTING_CHOICES -> text.lowercase().takeIf { it in SETTING_CHOICES.getValue(key) }
-            key.startsWith("commands.") -> text.lowercase().takeIf { isFreeCommand(key, it, current) }
+            key.startsWith("commands.") -> text.lowercase().takeIf { isFreeCommand(key, it, current, taken) }
             key == "antivpn.url" -> text.takeIf(::isWebAddress)
             // A password may start or end with a space.
             key == "database.password" -> typed
@@ -68,10 +77,16 @@ fun parseSetting(key: String, typed: String, current: (String) -> Any?): Any? {
 private fun isWebAddress(text: String) = runCatching { URI(text) }.getOrNull()
     ?.let { it.scheme in setOf("http", "https") && !it.host.isNullOrBlank() } == true
 
-/** Whether [name] can be a command of [key]: well written, and of no other command of the plugin. */
-private fun isFreeCommand(key: String, name: String, current: (String) -> Any?): Boolean {
+/**
+ * Whether [name] can be a command of [key]: well written, and of nothing else. The log filter hides
+ * what is typed after the names of the password commands, so taking another's would hide its use.
+ */
+private fun isFreeCommand(key: String, name: String, current: (String) -> Any?, taken: (String) -> Boolean): Boolean {
     if (!COMMAND.matches(name)) return false
     val own = key.substringBeforeLast('.')
+    // What this command is called already is known to the server, and is its own.
+    val mine = listOf(current("$own.name")) + (current("$own.aliases") as? List<*>).orEmpty()
+    if (mine.none { it.toString().equals(name, ignoreCase = true) } && taken(name)) return false
     return Settings.DEFAULTS.keys.filter { it.startsWith("commands.") && !it.startsWith("$own.") }.none {
         when (val value = current(it)) {
             is List<*> -> value.any { alias -> alias.toString().equals(name, ignoreCase = true) }
@@ -80,15 +95,17 @@ private fun isFreeCommand(key: String, name: String, current: (String) -> Any?):
     }
 }
 
+/** What anyone with the permission may change: nothing that bears on who gets in. */
+private val HARMLESS = setOf("language", "titles.enabled", "auth.reminder-seconds")
+
 /**
- * Whether only an operator may change [key] from [old] to [new]: where the accounts and the
- * addresses go, getting in without a password, and whatever runs commands. Without this the
- * permission to configure would be worth the console.
+ * Whether only an operator may change [key] from [old] to [new]: everything but what is known to be
+ * harmless, and actions that run no commands. A new setting is the operator's until listed.
  */
 fun settingNeedsOperator(key: String, old: Any?, new: Any?): Boolean = when {
-    key.startsWith("database.") || key == "premium.autologin" || key == "antivpn.url" -> true
+    key in HARMLESS -> false
     key.startsWith("actions.") -> listOf(old, new).any { lines ->
         Script("config", Phase.AFTER, actions = (lines as? List<*>).orEmpty().map { it.toString() }).needsOperator
     }
-    else -> false
+    else -> true
 }

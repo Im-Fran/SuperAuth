@@ -82,7 +82,7 @@ En `/superauth`, el botón **Administración** abre un menú con los usuarios, l
 
 - **Configuración** (`superauth.admin.config`): todas las claves de `config.yml` por categoría, más el lugar de inicio de sesión. Cada cambio se guarda y se aplica al momento; `database.*` se aplica al reiniciar.
 - **Textos** (mismo permiso): los de `lang/es.yml` y `lang/en.yml`.
-- Solo un operador puede cambiar `database.*`, `premium.autologin`, `antivpn.url`, y las acciones o textos que ejecutan comandos.
+- Sin ser operador, el permiso solo alcanza para `language`, `titles.enabled`, `auth.reminder-seconds`, los textos y las acciones que no ejecutan comandos. Todo lo demás pide OP.
 - Con un proxy, desde aquí solo se edita la configuración de este servidor, no la del proxy.
 
 ## Acciones, títulos, placeholders y eventos
