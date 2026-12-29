@@ -2,7 +2,7 @@
 
 Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
 
-**Estado: las 7 fases del diseño están implementadas.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. El AntiVPN rechaza Tor, proxies y VPN, el modo bajo ataque pone una fila y los scripts se editan en el juego. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md), [fase 5](docs/pruebas-fase-5.md), [fase 6](docs/pruebas-fase-6.md), [fase 7](docs/pruebas-fase-7.md), [ataque y scripts](docs/pruebas-ataque-y-scripts.md)).
+**Estado: las 7 fases del diseño están implementadas.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. El AntiVPN rechaza Tor, proxies y VPN, el modo bajo ataque pone una fila y los scripts se editan en el juego. Probado en un servidor Paper real con bots, no con un cliente de Minecraft.
 
 ## Métodos
 
