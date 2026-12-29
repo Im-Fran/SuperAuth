@@ -86,3 +86,17 @@ class PasswordInChatTest {
             .forEach { kotlin.test.assertFalse(typed(it), it) }
     }
 }
+
+class PremiumLoginTest {
+
+    @Test
+    fun `skips the password only for a verified premium account`() {
+        val verified = java.util.UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5")
+        val offline = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:fran".toByteArray())
+
+        kotlin.test.assertTrue(isPremiumLogin(enabled = true, premium = true, verified))
+        kotlin.test.assertFalse(isPremiumLogin(enabled = false, premium = true, verified))
+        kotlin.test.assertFalse(isPremiumLogin(enabled = true, premium = false, verified))
+        kotlin.test.assertFalse(isPremiumLogin(enabled = true, premium = true, offline))
+    }
+}

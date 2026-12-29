@@ -1,0 +1,75 @@
+package cl.franciscosolis.superauth.proxy
+
+import cl.franciscosolis.superauth.auth.PremiumRequests
+import cl.franciscosolis.superauth.auth.UserRepository
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+/** The key of a message for the player, and whether they have to reconnect. */
+data class Reply(val key: String, val kick: Boolean = false)
+
+/**
+ * What a proxy decides, the same on Velocity and BungeeCord. A connection is the player object of
+ * the proxy, so that nothing is inherited by whoever connects next with the same name. [preLogin],
+ * [postLogin] and [change] block.
+ */
+class ProxyAuth(private val users: UserRepository, private val requests: PremiumRequests) {
+
+    private val authenticated: MutableSet<Any> = ConcurrentHashMap.newKeySet()
+
+    /** Names Mojang is being asked about for the first time. */
+    private val verifying: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Whether Mojang has to verify this connection. */
+    fun preLogin(name: String, ip: String): Boolean {
+        verifying -= key(name)
+        val user = users.find(name) ?: return false
+        if (user.premium) return true
+        if (!requests.consume(name, ip)) return false
+        verifying += key(name)
+        return true
+    }
+
+    /** [online] says whether Mojang did verify them. */
+    fun postLogin(name: String, online: Boolean) {
+        if (verifying.remove(key(name)) && online) users.setPremium(name, true)
+    }
+
+    fun authenticate(connection: Any) {
+        authenticated += connection
+    }
+
+    fun isAuthenticated(connection: Any): Boolean = connection in authenticated
+
+    fun forget(connection: Any) {
+        authenticated -= connection
+    }
+
+    /** `/premium` and `/cracked`. */
+    fun change(connection: Any, name: String, ip: String, premium: Boolean, confirmed: Boolean): Reply {
+        if (!isAuthenticated(connection)) return Reply("proxy.not-authenticated")
+        val user = users.find(name) ?: return Reply("proxy.not-registered")
+        return when {
+            user.premium == premium -> Reply(if (premium) "proxy.already-premium" else "proxy.already-cracked")
+            !confirmed -> Reply(if (premium) "premium.warning" else "cracked.warning")
+            premium -> {
+                requests.request(name, ip)
+                Reply("premium.verify", kick = true)
+            }
+            else -> {
+                users.setPremium(name, false)
+                Reply("cracked.done", kick = true)
+            }
+        }
+    }
+
+    /**
+     * Whether [connection] may go to the server [target] from [current], `null` when joining. Until
+     * authenticated there is one server for it: [authServer], or else the first one it gets to.
+     */
+    fun mayConnect(connection: Any, current: String?, target: String, authServer: String?): Boolean =
+        isAuthenticated(connection) ||
+            if (authServer != null) target == authServer else current == null || current == target
+
+    private fun key(name: String) = name.lowercase(Locale.ROOT)
+}

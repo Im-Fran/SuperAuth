@@ -62,6 +62,11 @@ class UserRepository(private val database: Database) {
         newHash, key(name), oldHash,
     ) > 0
 
+    /** Also takes the capital letters of [name]: Mojang's are the ones a premium player joins with. */
+    fun setPremium(name: String, premium: Boolean) {
+        database.update("UPDATE superauth_users SET premium = ?, name = ? WHERE name_key = ?", premium, name, key(name))
+    }
+
     /** @return `true` if there was such an account. */
     fun delete(name: String): Boolean =
         database.update("DELETE FROM superauth_users WHERE name_key = ?", key(name)) > 0
