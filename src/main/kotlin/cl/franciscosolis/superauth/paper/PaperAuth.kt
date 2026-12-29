@@ -6,6 +6,9 @@ import cl.franciscosolis.simplecoreapi.paper.modules.messaging.MessagingModule
 import cl.franciscosolis.simplecoreapi.paper.modules.tasks.TasksModule
 import cl.franciscosolis.superauth.auth.AuthResult
 import cl.franciscosolis.superauth.auth.AuthService
+import cl.franciscosolis.superauth.paper.api.BeforeLoginEvent
+import cl.franciscosolis.superauth.paper.api.BeforeRegisterEvent
+import cl.franciscosolis.superauth.paper.api.LoginReason
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
@@ -13,6 +16,9 @@ import java.util.logging.Level
 import kotlin.math.ceil
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.DurationUnit
+
+/** What a password is being given for. */
+enum class Attempt { REGISTER, LOGIN }
 
 /** What the listeners and commands share. */
 class PaperAuth(
@@ -28,10 +34,19 @@ class PaperAuth(
 
     private val messaging = requireModule<MessagingModule>()
 
-    fun authenticate(player: Player) {
+    val extensions by lazy { Extensions(this) }
+
+    /** Lets [player] in; `null` [reason] means they have just registered. */
+    fun authenticate(player: Player, reason: LoginReason?) {
+        if (state.isAuthenticated(player.uniqueId)) return
         state.authenticate(player.uniqueId)
         rememberStaff(player)
         tellProxy(player, attempts = PROXY_ATTEMPTS)
+        val name = player.name
+        async(player, { java.util.Optional.ofNullable(find(name)) }) { found ->
+            found.ifPresent { state.profiles[player.uniqueId] = Profile(true, it.method, it.premium) }
+        }
+        extensions.after(player, reason)
     }
 
     fun rememberStaff(player: Player) {
@@ -43,7 +58,8 @@ class PaperAuth(
     // The proxy announces the channel shortly after the player joins, and a server without a proxy
     // never does: hence a few tries, and no more.
     private fun tellProxy(player: Player, attempts: Int) {
-        if (messaging.send(plugin, player, "auth", ByteArray(0)) || attempts <= 1) return
+        if (messaging.send(plugin, player, "auth", ByteArray(0))) return state.tellProxy(player.uniqueId)
+        if (attempts <= 1) return
         tasks.runFor(plugin, player, delay = 500.milliseconds) { tellProxy(player, attempts - 1) }
     }
 
@@ -88,17 +104,25 @@ class PaperAuth(
         success: String,
         work: AuthService.() -> AuthResult,
         succeeded: () -> Unit = {},
+        /** Whether this registers or logs in; `null` for someone already in. */
+        attempt: Attempt? = null,
         failed: (key: String, values: Map<String, String>) -> Unit,
     ) {
         val id = player.uniqueId
         if (!state.isAuthenticated(id) && !state.captchaPassed(id)) return failed("error.captcha", emptyMap())
+        val before = when (attempt) {
+            Attempt.REGISTER -> BeforeRegisterEvent(player)
+            Attempt.LOGIN -> BeforeLoginEvent(player)
+            null -> null
+        }
+        if (before != null && !before.callEvent()) return failed("error.cancelled", emptyMap())
         if (!state.begin(id)) return failed("error.busy", emptyMap())
         async(player, work, failed = { failed("error.failed", emptyMap()) }, finished = { state.end(id) }) { result ->
             val length = settings.passwordLength
             when (result) {
                 AuthResult.Success -> {
-                    authenticate(player)
                     messages.send(player, success)
+                    if (attempt != null) authenticate(player, LoginReason.PASSWORD.takeIf { attempt == Attempt.LOGIN })
                     succeeded()
                 }
                 AuthResult.WrongPassword -> failed("error.wrong-password", emptyMap())

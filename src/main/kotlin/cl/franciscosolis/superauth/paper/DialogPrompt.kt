@@ -44,6 +44,7 @@ class DialogPrompt(private val auth: PaperAuth) {
                 player,
                 if (registered) "login.success" else "register.success",
                 { if (registered) login(name, password, ip) else register(name, password, confirmation, ip, AuthMethod.DIALOG) },
+                attempt = if (registered) Attempt.LOGIN else Attempt.REGISTER,
             ) { key, placeholders ->
                 val known = when (key) {
                     "error.already-registered" -> true

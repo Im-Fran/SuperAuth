@@ -95,6 +95,7 @@ class PinMenu(private val auth: PaperAuth) : Listener {
             if (registered) "login.success" else "register.success",
             { if (registered) login(name, pin, ip) else register(name, pin, confirmation, ip, AuthMethod.GUI) },
             succeeded = { menu.close(player) },
+            attempt = if (registered) Attempt.LOGIN else Attempt.REGISTER,
         ) { key, values ->
             // Registered or removed meanwhile: this pad asks the wrong question now.
             when (key) {

@@ -36,12 +36,12 @@ class AuthCommands(
         command(settings.register, arguments = 2..2, usage = "register.usage", authenticated = false) { player, args ->
             val name = player.name
             val ip = player.ip
-            submit(player, "register.success") { register(name, args[0], args[1], ip) }
+            submit(player, "register.success", Attempt.REGISTER) { register(name, args[0], args[1], ip) }
         }
         command(settings.login, arguments = 1..1, usage = "login.usage", authenticated = false) { player, args ->
             val name = player.name
             val ip = player.ip
-            submit(player, "login.success") { login(name, args[0], ip) }
+            submit(player, "login.success", Attempt.LOGIN) { login(name, args[0], ip) }
         }
         command(settings.captcha, arguments = 0..1, usage = "captcha.usage", authenticated = false) { player, args ->
             if (args.isEmpty()) captcha.open(player) else captcha.answer(player, args[0])
@@ -65,7 +65,7 @@ class AuthCommands(
         command(settings.changePassword, arguments = 2..2, usage = "change.usage", authenticated = true) { player, args ->
             val name = player.name
             val ip = player.ip
-            submit(player, "change.success") { changePassword(name, args[0], args[1], ip) }
+            submit(player, "change.success", null) { changePassword(name, args[0], args[1], ip) }
         }
     }
 
@@ -90,6 +90,6 @@ class AuthCommands(
         }
     }
 
-    private fun submit(player: Player, success: String, work: AuthService.() -> AuthResult) =
-        auth.submit(player, success, work) { key, values -> auth.messages.send(player, key, values) }
+    private fun submit(player: Player, success: String, attempt: Attempt?, work: AuthService.() -> AuthResult) =
+        auth.submit(player, success, work, attempt = attempt) { key, values -> auth.messages.send(player, key, values) }
 }

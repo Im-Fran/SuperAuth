@@ -4,6 +4,7 @@ import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.dialog.FormField
 import cl.franciscosolis.simplecoreapi.paper.modules.dialog.DialogModule
 import cl.franciscosolis.superauth.auth.AuthMethod
+import cl.franciscosolis.superauth.paper.api.AfterCaptchaEvent
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -86,6 +87,7 @@ class CaptchaPrompt(private val auth: PaperAuth, private val pinMenu: PinMenu) :
                 val passed = pending[player.uniqueId]?.passed
                 cancel(player)
                 auth.state.passCaptcha(player.uniqueId)
+                AfterCaptchaEvent(player).callEvent()
                 passed?.invoke()
             }
             CaptchaResult.WRONG -> {

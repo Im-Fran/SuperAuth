@@ -5,6 +5,8 @@ import cl.franciscosolis.superauth.auth.JoinRefusal
 import cl.franciscosolis.superauth.auth.isPremiumLogin
 import cl.franciscosolis.superauth.auth.mayResume
 import cl.franciscosolis.superauth.auth.refuseJoin
+import cl.franciscosolis.superauth.paper.api.BeforeCaptchaEvent
+import cl.franciscosolis.superauth.paper.api.LoginReason
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -18,7 +20,14 @@ import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 /** What the database says about who just joined. */
-private data class Join(val registered: Boolean, val method: AuthMethod, val premium: Boolean, val resumed: Boolean)
+private data class Join(
+    val registered: Boolean,
+    val method: AuthMethod,
+    /** Gets in without a password. */
+    val premium: Boolean,
+    val resumed: Boolean,
+    val premiumAccount: Boolean,
+)
 
 /** Who gets in, and what happens between joining and authenticating. */
 class ConnectionListener(
@@ -81,19 +90,23 @@ class ConnectionListener(
                     registered = user != null,
                     method = user?.method ?: auth.settings.method,
                     premium = isPremiumLogin(auth.settings.premiumAutologin, user, uuid),
+                    premiumAccount = user?.premium == true,
                     resumed = resumable && resume(name, ip),
                 )
             },
             failed = { player.kick(auth.messages.get("kick.unavailable", player)) },
-        ) { (registered, method, premium, resumed) ->
+        ) { (registered, method, premium, resumed, premiumAccount) ->
             // An administrator may have let them in while the database answered.
             if (auth.state.isAuthenticated(player.uniqueId)) return@async
             if (premium || resumed) {
-                auth.authenticate(player)
                 auth.messages.send(player, if (premium) "login.premium" else "login.resumed")
+                auth.authenticate(player, if (premium) LoginReason.PREMIUM else LoginReason.SESSION)
             } else {
+                auth.state.profiles[player.uniqueId] = Profile(registered, method.takeIf { registered }, premium = premiumAccount)
+                auth.extensions.before(player, registered)
                 val asksCaptcha = auth.settings.captchaEnabled &&
-                    (!registered || Random.nextDouble() < auth.settings.captchaProbability)
+                    (!registered || Random.nextDouble() < auth.settings.captchaProbability) &&
+                    BeforeCaptchaEvent(player).callEvent()
                 if (asksCaptcha) {
                     captcha.start(player, method) { prompt(player, method, registered) }
                 } else {

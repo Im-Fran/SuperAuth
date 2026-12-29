@@ -3,6 +3,7 @@ package cl.franciscosolis.superauth.paper
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.paper.modules.files.yaml
+import cl.franciscosolis.simplecoreapi.paper.modules.placeholder.PlaceholderModule
 import cl.franciscosolis.simplecoreapi.modules.database.Database
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
 import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
@@ -48,6 +49,10 @@ class SuperAuthPaper : JavaPlugin() {
             config = requireModule<FilesModule>().yaml(this, "config.yml", Settings.DEFAULTS)
             databaseType = config.getString("database.type").orEmpty().lowercase()
             database = openDatabase(this, config, dataFolder)
+            server.messenger.registerOutgoingPluginChannel(this, "BungeeCord")
+            requireModule<PlaceholderModule>().register(this, "superauth") { player, params ->
+                player?.let { placeholder(state, it.uniqueId, params) }
+            }
             start()
         }.onFailure(::shutdown)
     }
@@ -91,6 +96,7 @@ class SuperAuthPaper : JavaPlugin() {
         if (settings.unknownActions.isNotEmpty()) {
             logger.warning("Unknown blocked-actions ${settings.unknownActions}: blocking every action")
         }
+        settings.unknownActionLines.forEach { logger.warning("Not an action, ignored: $it") }
         val users = UserRepository(database)
         val sessions = SessionStore(database, settings.session)
         val service = AuthService(users, AttemptLimiter(database, settings.limits), sessions, settings.passwordLength)

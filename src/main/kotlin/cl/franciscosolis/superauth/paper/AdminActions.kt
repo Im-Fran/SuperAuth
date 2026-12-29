@@ -5,6 +5,7 @@ import cl.franciscosolis.superauth.auth.AuthResult
 import cl.franciscosolis.superauth.auth.AuthService
 import cl.franciscosolis.superauth.auth.PremiumRequest
 import cl.franciscosolis.superauth.auth.isValidName
+import cl.franciscosolis.superauth.paper.api.LoginReason
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -140,7 +141,7 @@ class AdminActions(
         if (auth.state.isAuthenticated(player.uniqueId)) return@onAccount say(sender, "admin.already-authenticated")
         captcha.cancel(player)
         auth.state.passCaptcha(player.uniqueId)
-        auth.authenticate(player)
+        auth.authenticate(player, LoginReason.ADMIN)
         // Whatever was asking them for a password.
         player.closeDialog()
         player.closeInventory()
