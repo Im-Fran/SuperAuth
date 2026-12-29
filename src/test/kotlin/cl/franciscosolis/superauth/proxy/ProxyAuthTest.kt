@@ -108,4 +108,13 @@ class ProxyAuthTest {
         proxy.authenticate(connection)
         assertTrue(proxy.mayConnect(connection, current = "auth", target = "lobby", authServer = "auth"))
     }
+
+    // BungeeCord compares its players by name.
+    @Test
+    fun `an equal connection is not the authenticated one`() {
+        data class Connection(val name: String)
+        proxy.authenticate(Connection("fran"))
+
+        assertFalse(proxy.isAuthenticated(Connection("fran")))
+    }
 }

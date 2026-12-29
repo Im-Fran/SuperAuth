@@ -1,21 +1,147 @@
 package cl.franciscosolis.superauth.bungee
 
+import cl.franciscosolis.simplecoreapi.bungee.modules.command.CommandModule
 import cl.franciscosolis.simplecoreapi.bungee.modules.files.yaml
+import cl.franciscosolis.simplecoreapi.bungee.modules.messaging.MessagingModule
+import cl.franciscosolis.simplecoreapi.bungee.modules.text.TextModule
+import cl.franciscosolis.simplecoreapi.bungee.modules.translations.open
 import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.modules.database.Database
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
+import cl.franciscosolis.simplecoreapi.modules.translations.Translations
+import cl.franciscosolis.simplecoreapi.modules.translations.TranslationsModule
+import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
-import cl.franciscosolis.superauth.auth.databaseDefaults
 import cl.franciscosolis.superauth.auth.openDatabase
+import cl.franciscosolis.superauth.proxy.PROXY_TEXTS
+import cl.franciscosolis.superauth.proxy.ProxyAuth
+import cl.franciscosolis.superauth.proxy.ProxySettings
+import net.md_5.bungee.api.CommandSender
+import net.md_5.bungee.api.chat.BaseComponent
+import net.md_5.bungee.api.connection.ProxiedPlayer
+import net.md_5.bungee.api.event.ChatEvent
+import net.md_5.bungee.api.event.LoginEvent
+import net.md_5.bungee.api.event.PlayerDisconnectEvent
+import net.md_5.bungee.api.event.PostLoginEvent
+import net.md_5.bungee.api.event.PreLoginEvent
+import net.md_5.bungee.api.event.ServerConnectEvent
+import net.md_5.bungee.api.plugin.Listener
 import net.md_5.bungee.api.plugin.Plugin
+import net.md_5.bungee.event.EventHandler
+import net.md_5.bungee.event.EventPriority
+import java.net.InetSocketAddress
+import java.util.logging.Level
 
 /** Proxy side: premium mode. It shares the database with the backend servers, so it needs MySQL. */
-class SuperAuthBungee : Plugin() {
+class SuperAuthBungee : Plugin(), Listener {
 
-    lateinit var users: UserRepository
-        private set
+    private lateinit var settings: ProxySettings
+    private lateinit var database: Database
+    private lateinit var auth: ProxyAuth
+    private lateinit var translations: Translations
 
     override fun onEnable() {
-        val config = requireModule<FilesModule>().yaml(this, "config.yml", databaseDefaults("mysql"))
-        users = UserRepository(openDatabase(this, config, dataFolder))
+        // Without this proxy premium players would get in with their offline UUID and lose sight of their things.
+        runCatching(::start).onFailure {
+            logger.log(Level.SEVERE, "SuperAuth could not start, shutting the proxy down", it)
+            proxy.stop()
+        }
     }
+
+    private fun start() {
+        val config = requireModule<FilesModule>().yaml(this, "config.yml", ProxySettings.DEFAULTS)
+        settings = ProxySettings(config)
+        database = openDatabase(this, config, dataFolder)
+        auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
+        translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language)
+        settings.authServer?.let {
+            if (proxy.getServerInfo(it) == null) logger.severe("auth-server \"$it\" is not a server of this proxy: nobody can join")
+        }
+        proxy.pluginManager.registerListener(this, this)
+        requireModule<MessagingModule>().listen(this, "auth") { player, source, _ ->
+            val only = settings.authServer
+            if (only == null || source.info.name == only) auth.authenticate(player)
+        }
+        listOf("premium" to true, "cracked" to false).forEach { (name, premium) ->
+            requireModule<CommandModule>().registerCommand(this, name) { sender, args -> change(sender, name, premium, args) }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    fun onPreLogin(event: PreLoginEvent) {
+        if (event.isCancelled) return
+        val connection = event.connection
+        val ip = (connection.socketAddress as InetSocketAddress).address.hostAddress
+        event.registerIntent(this)
+        database.async { auth.preLogin(connection.name, ip) }.whenComplete { online, error ->
+            if (error != null) {
+                logger.log(Level.SEVERE, "Could not check ${connection.name}", error)
+                event.setReason(text(null, "kick.unavailable"))
+                event.isCancelled = true
+            } else if (online) {
+                connection.isOnlineMode = true
+            }
+            event.completeIntent(this)
+        }
+    }
+
+    // LoginEvent rather than PostLoginEvent: the login waits, so the backend already reads them as premium.
+    @EventHandler
+    fun onLogin(event: LoginEvent) {
+        if (event.isCancelled) return
+        val connection = event.connection
+        event.registerIntent(this)
+        database.async { auth.postLogin(connection.name, connection.isOnlineMode) }.whenComplete { _, error ->
+            if (error != null) logger.log(Level.SEVERE, "Could not save the premium mode of ${connection.name}", error)
+            event.completeIntent(this)
+        }
+    }
+
+    @EventHandler
+    fun onPostLogin(event: PostLoginEvent) = auth.forget(event.player)
+
+    @EventHandler
+    fun onDisconnect(event: PlayerDisconnectEvent) = auth.forget(event.player)
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    fun onConnect(event: ServerConnectEvent) {
+        if (event.isCancelled) return
+        val player = event.player
+        val current = player.server?.info?.name
+        val only = settings.authServer
+        if (current == null && only != null && !auth.isAuthenticated(player)) proxy.getServerInfo(only)?.let(event::setTarget)
+        if (!auth.mayConnect(player, current, event.target.name, only)) event.isCancelled = true
+    }
+
+    // The proxy's own commands are refused; the rest go to the backend, which filters them.
+    @EventHandler(priority = EventPriority.HIGHEST)
+    fun onChat(event: ChatEvent) {
+        val player = event.sender as? ProxiedPlayer ?: return
+        if (event.isProxyCommand && !auth.isAuthenticated(player)) {
+            event.isCancelled = true
+            say(player, "proxy.not-authenticated")
+        }
+    }
+
+    private fun change(sender: CommandSender, command: String, premium: Boolean, args: Array<String>) {
+        val player = sender as? ProxiedPlayer ?: return say(sender, "proxy.players-only")
+        if (settings.requirePermission && !player.hasPermission("superauth.$command")) return say(player, "proxy.no-permission")
+        val confirmed = args.singleOrNull().equals("confirm", ignoreCase = true)
+        val ip = (player.socketAddress as InetSocketAddress).address.hostAddress
+        database.async { auth.change(player, player.name, ip, premium, confirmed) }.whenComplete { reply, error ->
+            when {
+                error != null -> {
+                    logger.log(Level.SEVERE, "Could not change the mode of ${player.name}", error)
+                    say(player, "proxy.failed")
+                }
+                reply.kick -> player.disconnect(text(player, reply.key))
+                else -> say(player, reply.key)
+            }
+        }
+    }
+
+    private fun text(viewer: CommandSender?, key: String): BaseComponent =
+        requireModule<TextModule>().translate(translations, viewer ?: proxy.console, key)
+
+    private fun say(viewer: CommandSender, key: String) = viewer.sendMessage(text(viewer, key))
 }

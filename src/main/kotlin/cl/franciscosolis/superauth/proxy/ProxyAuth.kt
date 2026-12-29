@@ -2,6 +2,8 @@ package cl.franciscosolis.superauth.proxy
 
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -15,7 +17,7 @@ data class Reply(val key: String, val kick: Boolean = false)
  */
 class ProxyAuth(private val users: UserRepository, private val requests: PremiumRequests) {
 
-    private val authenticated: MutableSet<Any> = ConcurrentHashMap.newKeySet()
+    private val authenticated: MutableSet<Any> = Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap()))
 
     /** Names Mojang is being asked about for the first time. */
     private val verifying: MutableSet<String> = ConcurrentHashMap.newKeySet()

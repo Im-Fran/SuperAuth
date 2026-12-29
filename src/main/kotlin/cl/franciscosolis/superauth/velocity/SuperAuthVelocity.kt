@@ -1,26 +1,148 @@
 package cl.franciscosolis.superauth.velocity
 
 import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.modules.database.Database
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
+import cl.franciscosolis.simplecoreapi.modules.translations.Translations
+import cl.franciscosolis.simplecoreapi.modules.translations.TranslationsModule
+import cl.franciscosolis.simplecoreapi.velocity.modules.command.CommandModule
 import cl.franciscosolis.simplecoreapi.velocity.modules.files.yaml
+import cl.franciscosolis.simplecoreapi.velocity.modules.messaging.MessagingModule
+import cl.franciscosolis.simplecoreapi.velocity.modules.text.TextModule
+import cl.franciscosolis.simplecoreapi.velocity.modules.translations.open
+import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
-import cl.franciscosolis.superauth.auth.databaseDefaults
 import cl.franciscosolis.superauth.auth.openDatabase
+import cl.franciscosolis.superauth.proxy.PROXY_TEXTS
+import cl.franciscosolis.superauth.proxy.ProxyAuth
+import cl.franciscosolis.superauth.proxy.ProxySettings
 import com.google.inject.Inject
+import com.velocitypowered.api.command.CommandSource
+import com.velocitypowered.api.event.EventTask
 import com.velocitypowered.api.event.Subscribe
+import com.velocitypowered.api.event.command.CommandExecuteEvent
+import com.velocitypowered.api.event.connection.DisconnectEvent
+import com.velocitypowered.api.event.connection.PostLoginEvent
+import com.velocitypowered.api.event.connection.PreLoginEvent
+import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent
+import com.velocitypowered.api.event.player.ServerPreConnectEvent
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent
 import com.velocitypowered.api.plugin.annotation.DataDirectory
+import com.velocitypowered.api.proxy.Player
+import com.velocitypowered.api.proxy.ProxyServer
+import net.kyori.adventure.text.Component
+import org.slf4j.Logger
 import java.nio.file.Path
+import kotlin.jvm.optionals.getOrNull
 
 /** Proxy side: premium mode. It shares the database with the backend servers, so it needs MySQL. */
-class SuperAuthVelocity @Inject constructor(@param:DataDirectory private val dataDirectory: Path) {
+class SuperAuthVelocity @Inject constructor(
+    private val server: ProxyServer,
+    private val logger: Logger,
+    @param:DataDirectory private val dataDirectory: Path,
+) {
 
-    lateinit var users: UserRepository
-        private set
+    private lateinit var settings: ProxySettings
+    private lateinit var database: Database
+    private lateinit var auth: ProxyAuth
+    private lateinit var translations: Translations
 
     @Subscribe
     fun onInitialize(event: ProxyInitializeEvent) {
-        val config = requireModule<FilesModule>().yaml(this, "config.yml", databaseDefaults("mysql"))
-        users = UserRepository(openDatabase(this, config, dataDirectory.toFile()))
+        // Without this proxy premium players would get in with their offline UUID and lose sight of their things.
+        runCatching(::start).onFailure {
+            logger.error("SuperAuth could not start, shutting the proxy down", it)
+            server.shutdown()
+        }
+    }
+
+    private fun start() {
+        val config = requireModule<FilesModule>().yaml(this, "config.yml", ProxySettings.DEFAULTS)
+        settings = ProxySettings(config)
+        database = openDatabase(this, config, dataDirectory.toFile())
+        auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
+        translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language)
+        settings.authServer?.let {
+            if (server.getServer(it).isEmpty) logger.error("auth-server \"{}\" is not a server of this proxy: nobody can join", it)
+        }
+        requireModule<MessagingModule>().listen(this, "auth") { source, _ ->
+            val only = settings.authServer
+            if (only == null || source.serverInfo.name == only) auth.authenticate(source.player)
+        }
+        listOf("premium" to true, "cracked" to false).forEach { (name, premium) ->
+            requireModule<CommandModule>().registerCommand(this, name) { source, args -> change(source, name, premium, args) }
+        }
+    }
+
+    @Subscribe(priority = LAST)
+    fun onPreLogin(event: PreLoginEvent): EventTask = EventTask.async {
+        if (!event.result.isAllowed) return@async
+        runCatching { auth.preLogin(event.username, event.connection.remoteAddress.address.hostAddress) }
+            .onSuccess { if (it) event.result = PreLoginEvent.PreLoginComponentResult.forceOnlineMode() }
+            .onFailure {
+                logger.error("Could not check {}", event.username, it)
+                event.result = PreLoginEvent.PreLoginComponentResult.denied(text(null, "kick.unavailable"))
+            }
+    }
+
+    // The proxy waits for this before it connects them, so the backend already reads them as premium.
+    @Subscribe
+    fun onPostLogin(event: PostLoginEvent): EventTask = EventTask.async {
+        val player = event.player
+        auth.forget(player)
+        runCatching { auth.postLogin(player.username, player.isOnlineMode) }
+            .onFailure { logger.error("Could not save the premium mode of {}", player.username, it) }
+    }
+
+    @Subscribe
+    fun onDisconnect(event: DisconnectEvent) = auth.forget(event.player)
+
+    @Subscribe(priority = LAST)
+    fun onInitialServer(event: PlayerChooseInitialServerEvent) {
+        val only = settings.authServer ?: return
+        server.getServer(only).ifPresent(event::setInitialServer)
+    }
+
+    @Subscribe(priority = LAST)
+    fun onPreConnect(event: ServerPreConnectEvent) {
+        val target = event.result.server.getOrNull() ?: return
+        val current = event.player.currentServer.getOrNull()?.serverInfo?.name
+        if (!auth.mayConnect(event.player, current, target.serverInfo.name, settings.authServer)) {
+            event.result = ServerPreConnectEvent.ServerResult.denied()
+        }
+    }
+
+    // The backend, which filters them, gets every command of an unauthenticated player.
+    @Subscribe(priority = LAST)
+    fun onCommand(event: CommandExecuteEvent) {
+        val player = event.commandSource as? Player ?: return
+        if (!auth.isAuthenticated(player)) event.result = CommandExecuteEvent.CommandResult.forwardToServer()
+    }
+
+    private fun change(source: CommandSource, command: String, premium: Boolean, args: Array<String>) {
+        val player = source as? Player ?: return say(source, "proxy.players-only")
+        if (settings.requirePermission && !player.hasPermission("superauth.$command")) return say(player, "proxy.no-permission")
+        val confirmed = args.singleOrNull().equals("confirm", ignoreCase = true)
+        val ip = player.remoteAddress.address.hostAddress
+        database.async { auth.change(player, player.username, ip, premium, confirmed) }.whenComplete { reply, error ->
+            when {
+                error != null -> {
+                    logger.error("Could not change the mode of {}", player.username, error)
+                    say(player, "proxy.failed")
+                }
+                reply.kick -> player.disconnect(text(player, reply.key))
+                else -> say(player, reply.key)
+            }
+        }
+    }
+
+    private fun text(viewer: CommandSource?, key: String): Component =
+        requireModule<TextModule>().translate(translations, viewer ?: server.consoleCommandSource, key)
+
+    private fun say(viewer: CommandSource, key: String) = viewer.sendMessage(text(viewer, key))
+
+    private companion object {
+        /** After every other plugin, so that nobody undoes a refusal. */
+        const val LAST: Short = Short.MIN_VALUE
     }
 }
