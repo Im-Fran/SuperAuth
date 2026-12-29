@@ -15,6 +15,20 @@ enum class AdminAction {
 }
 
 /**
+ * Whether [sender] may not act on the account [name]: it belongs to an operator or to an
+ * administrator of SuperAuth, and only an operator or the console may touch those. Otherwise a
+ * helper with one permission could take over the account of the owner.
+ *
+ * Permissions are only known of who is online.
+ */
+fun isProtectedFrom(sender: CommandSender, name: String): Boolean {
+    if (sender !is Player || sender.isOp || sender.name.equals(name, ignoreCase = true)) return false
+    if (Bukkit.getOperators().any { it.name.equals(name, ignoreCase = true) }) return true
+    val online = Bukkit.getPlayerExact(name) ?: return false
+    return AdminAction.entries.any { online.hasPermission(it.permission) }
+}
+
+/**
  * What the command and the panel both do. Every action checks its own permission, so neither of them
  * can forget to.
  */
@@ -34,6 +48,12 @@ class AdminActions(
     private fun allowed(sender: CommandSender, action: AdminAction): Boolean =
         has(sender, action).also { if (!it) say(sender, "error.no-permission") }
 
+    /** For the actions that hand an account over or take it away. */
+    private fun allowedOn(sender: CommandSender, action: AdminAction, name: String): Boolean {
+        if (!allowed(sender, action)) return false
+        return !isProtectedFrom(sender, name).also { if (it) say(sender, "error.protected") }
+    }
+
     fun info(sender: CommandSender, name: String) {
         if (!allowed(sender, AdminAction.INFO)) return
         auth.global(sender, { java.util.Optional.ofNullable(find(name)) }) { found ->
@@ -52,7 +72,7 @@ class AdminActions(
     }
 
     fun unregister(sender: CommandSender, name: String, done: () -> Unit = {}) {
-        if (!allowed(sender, AdminAction.UNREGISTER)) return
+        if (!allowedOn(sender, AdminAction.UNREGISTER, name)) return
         auth.global(sender, { administration.unregister(name) }) { removed ->
             if (!removed) return@global say(sender, "error.no-account")
             say(sender, "admin.unregistered", "name" to name)
@@ -62,11 +82,15 @@ class AdminActions(
     }
 
     fun setPassword(sender: CommandSender, name: String, password: String) {
-        if (!allowed(sender, AdminAction.SETPASSWORD)) return
+        if (!allowedOn(sender, AdminAction.SETPASSWORD, name)) return
         auth.global(sender, { setPassword(name, password) }) { result ->
             val length = auth.settings.passwordLength
             when (result) {
-                AuthResult.Success -> say(sender, "admin.password-set", "name" to name)
+                AuthResult.Success -> {
+                    say(sender, "admin.password-set", "name" to name)
+                    // Whoever is using the account right now may be why the password changes.
+                    if (!sender.name.equals(name, ignoreCase = true)) kick(name, "kick.password-changed")
+                }
                 AuthResult.NotRegistered -> say(sender, "error.no-account")
                 AuthResult.NotAPin -> say(sender, "error.pin")
                 AuthResult.BadLength -> say(sender, "error.length", "min" to "${length.first}", "max" to "${length.last}")
@@ -76,7 +100,7 @@ class AdminActions(
     }
 
     fun premium(sender: CommandSender, name: String) {
-        if (!allowed(sender, AdminAction.PREMIUM)) return
+        if (!allowedOn(sender, AdminAction.PREMIUM, name)) return
         auth.global(sender, { administration.requestPremium(name) }) { result ->
             when (result) {
                 PremiumRequest.QUEUED -> {
@@ -91,7 +115,7 @@ class AdminActions(
     }
 
     fun cracked(sender: CommandSender, name: String, done: () -> Unit = {}) {
-        if (!allowed(sender, AdminAction.CRACKED)) return
+        if (!allowedOn(sender, AdminAction.CRACKED, name)) return
         auth.global(sender, { administration.cracked(name) }) { changed ->
             if (!changed) return@global say(sender, "admin.not-premium")
             say(sender, "admin.cracked", "name" to name)
@@ -101,7 +125,7 @@ class AdminActions(
     }
 
     fun forceLogin(sender: CommandSender, name: String) {
-        if (!allowed(sender, AdminAction.FORCELOGIN)) return
+        if (!allowedOn(sender, AdminAction.FORCELOGIN, name)) return
         val player = Bukkit.getPlayerExact(name) ?: return say(sender, "error.not-online")
         if (auth.state.isAuthenticated(player.uniqueId)) return say(sender, "admin.already-authenticated")
         captcha.cancel(player)
