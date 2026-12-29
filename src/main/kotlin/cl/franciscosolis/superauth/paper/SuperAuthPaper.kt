@@ -10,6 +10,7 @@ import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
 import cl.franciscosolis.simplecoreapi.paper.modules.tasks.TasksModule
 import cl.franciscosolis.superauth.auth.Administration
 import cl.franciscosolis.superauth.auth.AttemptLimiter
+import cl.franciscosolis.superauth.auth.antiVpn
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.copyUsers
 import cl.franciscosolis.superauth.auth.AuthService
@@ -109,7 +110,7 @@ class SuperAuthPaper : JavaPlugin() {
         server.pluginManager.registerEvents(pinMenu, this)
         val captcha = CaptchaPrompt(auth, pinMenu).also { this.captcha = it }
         server.pluginManager.registerEvents(captcha, this)
-        val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha)
+        val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha, backendAntiVpn())
         server.pluginManager.registerEvents(connections, this)
         val authCommands = AuthCommands(auth, pinMenu, captcha).also { it.register() }
         val administration = Administration(users, sessions, PremiumRequests(database))
@@ -135,6 +136,13 @@ class SuperAuthPaper : JavaPlugin() {
         // Enabled or reloaded with players inside.
         server.onlinePlayers.filterNot { state.isAuthenticated(it.uniqueId) }
             .forEach { connections.welcome(it, resume = false) }
+    }
+
+    // Behind a proxy the addresses are checked there, before they get here.
+    private fun backendAntiVpn() = antiVpn(config, logger::warning)?.let {
+        if (!server.serverConfig.isProxyEnabled) return@let it
+        logger.info("Behind a proxy: the AntiVPN check is made by SuperAuth on the proxy")
+        null
     }
 
     private fun copy(users: UserRepository, type: String): Pair<Int, Int> =

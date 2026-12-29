@@ -1,6 +1,7 @@
 package cl.franciscosolis.superauth.proxy
 
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
+import cl.franciscosolis.superauth.auth.ANTIVPN_DEFAULTS
 import cl.franciscosolis.superauth.auth.databaseDefaults
 import java.util.Locale
 
@@ -13,7 +14,7 @@ class ProxySettings(config: YamlFile) {
     val requirePermission: Boolean = config.getBoolean("premium.require-permission", false)
 
     companion object {
-        val DEFAULTS: Map<String, Any> = databaseDefaults("mysql") + mapOf(
+        val DEFAULTS: Map<String, Any> = databaseDefaults("mysql") + ANTIVPN_DEFAULTS + mapOf(
             "language" to "es",
             "auth-server" to "",
             "premium.require-permission" to false,
@@ -37,6 +38,7 @@ val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
         "proxy.players-only" to "<red>Only players can use this command.",
         "proxy.failed" to "<red>Something went wrong. Try again later.",
         "kick.unavailable" to "<red>Authentication is unavailable. Try again later.",
+        "kick.vpn" to "<red>You cannot join through a VPN, a proxy or Tor.",
     ),
     Locale.forLanguageTag("es") to mapOf(
         "premium.warning" to "<yellow>El modo premium no pide clave, pero CAMBIA tu UUID: tu inventario y tus datos no te " +
@@ -53,6 +55,7 @@ val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
         "proxy.players-only" to "<red>Este comando es solo para jugadores.",
         "proxy.failed" to "<red>Algo falló. Inténtalo más tarde.",
         "kick.unavailable" to "<red>La autenticación no está disponible. Inténtalo más tarde.",
+        "kick.vpn" to "<red>No puedes entrar con una VPN, un proxy o Tor.",
     ),
 )
 

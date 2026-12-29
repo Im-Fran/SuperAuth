@@ -138,6 +138,7 @@ class Messages(plugin: Plugin, defaultLocale: Locale) {
             "kick.ip-changed" to "<red>This account cannot be used from your IP.",
             "kick.timeout" to "<red>You took too long to log in.",
             "kick.unavailable" to "<red>Authentication is unavailable. Try again later.",
+            "kick.vpn" to "<red>You cannot join through a VPN, a proxy or Tor.",
         )
         val SPANISH = mapOf(
             "register.usage" to "<yellow>Regístrate con /{command} \\<clave> \\<clave>",
@@ -249,6 +250,7 @@ class Messages(plugin: Plugin, defaultLocale: Locale) {
             "kick.ip-changed" to "<red>Esta cuenta no se puede usar desde tu IP.",
             "kick.timeout" to "<red>Tardaste demasiado en identificarte.",
             "kick.unavailable" to "<red>La autenticación no está disponible. Inténtalo más tarde.",
+            "kick.vpn" to "<red>No puedes entrar con una VPN, un proxy o Tor.",
         )
     }
 }

@@ -10,8 +10,10 @@ import cl.franciscosolis.simplecoreapi.velocity.modules.files.yaml
 import cl.franciscosolis.simplecoreapi.velocity.modules.messaging.MessagingModule
 import cl.franciscosolis.simplecoreapi.velocity.modules.text.TextModule
 import cl.franciscosolis.simplecoreapi.velocity.modules.translations.open
+import cl.franciscosolis.superauth.auth.AntiVpn
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
+import cl.franciscosolis.superauth.auth.antiVpn
 import cl.franciscosolis.superauth.auth.openDatabase
 import cl.franciscosolis.superauth.proxy.PROXY_TEXTS
 import cl.franciscosolis.superauth.proxy.ProxyAuth
@@ -46,6 +48,7 @@ class SuperAuthVelocity @Inject constructor(
     private lateinit var database: Database
     private lateinit var auth: ProxyAuth
     private lateinit var translations: Translations
+    private var antiVpn: AntiVpn? = null
 
     @Subscribe
     fun onInitialize(event: ProxyInitializeEvent) {
@@ -59,6 +62,7 @@ class SuperAuthVelocity @Inject constructor(
     private fun start() {
         val config = requireModule<FilesModule>().yaml(this, "config.yml", ProxySettings.DEFAULTS)
         settings = ProxySettings(config)
+        antiVpn = antiVpn(config, logger::warn)
         database = openDatabase(this, config, dataDirectory.toFile())
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
         translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language)
@@ -77,7 +81,12 @@ class SuperAuthVelocity @Inject constructor(
     @Subscribe(priority = LAST)
     fun onPreLogin(event: PreLoginEvent): EventTask = EventTask.async {
         if (!event.result.isAllowed) return@async
-        runCatching { auth.preLogin(event.username, event.connection.remoteAddress.address.hostAddress) }
+        val address = event.connection.remoteAddress.address
+        if (antiVpn?.blocks(address)?.join() == true) {
+            event.result = PreLoginEvent.PreLoginComponentResult.denied(text(null, "kick.vpn"))
+            return@async
+        }
+        runCatching { auth.preLogin(event.username, address.hostAddress) }
             .onSuccess { if (it) event.result = PreLoginEvent.PreLoginComponentResult.forceOnlineMode() }
             .onFailure {
                 logger.error("Could not check {}", event.username, it)

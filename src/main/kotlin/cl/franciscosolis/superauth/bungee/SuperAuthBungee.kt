@@ -10,8 +10,10 @@ import cl.franciscosolis.simplecoreapi.modules.database.Database
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.modules.translations.Translations
 import cl.franciscosolis.simplecoreapi.modules.translations.TranslationsModule
+import cl.franciscosolis.superauth.auth.AntiVpn
 import cl.franciscosolis.superauth.auth.PremiumRequests
 import cl.franciscosolis.superauth.auth.UserRepository
+import cl.franciscosolis.superauth.auth.antiVpn
 import cl.franciscosolis.superauth.auth.openDatabase
 import cl.franciscosolis.superauth.proxy.BUNGEE_TEXTS
 import cl.franciscosolis.superauth.proxy.ProxyAuth
@@ -30,6 +32,7 @@ import net.md_5.bungee.api.plugin.Plugin
 import net.md_5.bungee.event.EventHandler
 import net.md_5.bungee.event.EventPriority
 import java.net.InetSocketAddress
+import java.util.concurrent.CompletableFuture
 import java.util.logging.Level
 
 /** Proxy side: premium mode. It shares the database with the backend servers, so it needs MySQL. */
@@ -39,6 +42,7 @@ class SuperAuthBungee : Plugin(), Listener {
     private lateinit var database: Database
     private lateinit var auth: ProxyAuth
     private lateinit var translations: Translations
+    private var antiVpn: AntiVpn? = null
 
     override fun onEnable() {
         // Without this proxy premium players would get in with their offline UUID and lose sight of their things.
@@ -51,6 +55,7 @@ class SuperAuthBungee : Plugin(), Listener {
     private fun start() {
         val config = requireModule<FilesModule>().yaml(this, "config.yml", ProxySettings.DEFAULTS)
         settings = ProxySettings(config)
+        antiVpn = antiVpn(config, logger::warning)
         database = openDatabase(this, config, dataFolder)
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
         translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language)
@@ -71,9 +76,18 @@ class SuperAuthBungee : Plugin(), Listener {
     fun onPreLogin(event: PreLoginEvent) {
         if (event.isCancelled) return
         val connection = event.connection
-        val ip = (connection.socketAddress as InetSocketAddress).address.hostAddress
+        val address = (connection.socketAddress as InetSocketAddress).address
         event.registerIntent(this)
-        database.async { auth.preLogin(connection.name, ip) }.whenComplete { online, error ->
+        val vpn = antiVpn?.blocks(address) ?: CompletableFuture.completedFuture(false)
+        vpn.thenCompose { refused ->
+            if (refused) {
+                event.setReason(text(null, "kick.vpn"))
+                event.isCancelled = true
+                CompletableFuture.completedFuture(false)
+            } else {
+                database.async { auth.preLogin(connection.name, address.hostAddress) }
+            }
+        }.whenComplete { online, error ->
             if (error != null) {
                 logger.log(Level.SEVERE, "Could not check ${connection.name}", error)
                 event.setReason(text(null, "kick.unavailable"))

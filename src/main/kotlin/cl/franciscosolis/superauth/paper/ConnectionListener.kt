@@ -1,5 +1,6 @@
 package cl.franciscosolis.superauth.paper
 
+import cl.franciscosolis.superauth.auth.AntiVpn
 import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.auth.JoinRefusal
 import cl.franciscosolis.superauth.auth.isPremiumLogin
@@ -35,6 +36,8 @@ class ConnectionListener(
     private val pinMenu: PinMenu,
     private val dialog: DialogPrompt,
     private val captcha: CaptchaPrompt,
+    /** `null` when it is off, or a proxy does it. */
+    private val antiVpn: AntiVpn?,
 ) : Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -52,7 +55,10 @@ class ConnectionListener(
         }.getOrElse {
             auth.plugin.logger.log(Level.SEVERE, "Could not check ${event.name}", it)
             "kick.unavailable"
-        } ?: return
+        }
+            // Last: it asks another server, about who would otherwise get in.
+            ?: "kick.vpn".takeIf { antiVpn?.blocks(event.address)?.join() == true }
+            ?: return
         event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, auth.messages.get(refusal))
     }
 
