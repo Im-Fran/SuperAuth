@@ -2,7 +2,7 @@
 
 Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
 
-**Estado: fases 1 a 4 de 7.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md)).
+**Estado: fases 1 a 5 de 7.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md), [fase 5](docs/pruebas-fase-5.md)).
 
 ## Métodos
 
@@ -48,6 +48,25 @@ Configuración del proxy (`config.yml`):
 | `auth-server` | vacío | Si está vacío, el jugador se queda en el primer servidor al que llegue |
 | `premium.require-permission` | `false` | Con `true` hacen falta `superauth.premium` / `superauth.cracked` |
 
+## Mi cuenta y administración
+
+`/superauth` (o `/sauth`) abre **Mi cuenta**: cambiar la clave y, con el modo premium configurado, activarlo o desactivarlo. Quien tenga `superauth.admin.info` ve además el panel de usuarios, con búsqueda.
+
+| Comando | Permiso `superauth.admin.` | Qué hace |
+|---|---|---|
+| `/superauth info <nombre>` | `info` | Método, premium, última IP y si está conectado |
+| `/superauth unregister <nombre>` | `unregister` | Elimina la cuenta y expulsa |
+| `/superauth setpassword <nombre> <clave>` | `setpassword` | Cambia la clave sin pedir la actual y expulsa a quien la esté usando |
+| `/superauth forcelogin <nombre>` | `forcelogin` | Deja entrar sin clave ni captcha |
+| `/superauth premium <nombre>` | `premium` | Pide modo premium: Mojang verifica su siguiente conexión (5 min, desde su última IP) |
+| `/superauth cracked <nombre>` | `cracked` | Quita el modo premium |
+| `/superauth reload` | `reload` | Relee configuración y textos sin desconectar a nadie |
+| `/superauth migrate <sqlite\|mysql>` | `migrate` | Copia las cuentas a la otra base, sin pisar las que existan |
+
+Los operadores tienen todos (`superauth.admin.*`). Sobre la cuenta de un operador o de alguien con permisos de administración solo pueden actuar un operador o la consola. Los permisos de quien no está conectado no se conocen: ahí solo se protege a los operadores.
+
+`reload` no cambia de base de datos: para eso hay que reiniciar. Para migrar, escribe los datos de la otra base en `database.*`, ejecuta `reload` y `migrate`, cambia `database.type` y reinicia.
+
 ## Requisitos
 
 - Java 25
@@ -92,7 +111,7 @@ Si otro plugin ya usa uno de esos nombres, sin identificarse solo funciona la fo
 | `session.enabled` / `seconds` | `true` / `300` | Volver a entrar desde la misma IP sin clave |
 | `auth.max-seconds` / `reminder-seconds` | `60` / `3` | |
 | `ip.block-changes` | `false` | Rechazar una IP distinta a la última |
-| `commands.<captcha\|register\|login\|changepassword\|pin>.name` / `.aliases` | | |
+| `commands.<captcha\|register\|login\|changepassword\|pin\|superauth>.name` / `.aliases` | | |
 | `blocked-actions` | todas | `movement`, `chat`, `interact`, `block-break`, `block-place`, `damage`, `item-drop`, `item-pickup`, `inventory` |
 
 Los textos están en `plugins/SuperAuth/lang/`.
