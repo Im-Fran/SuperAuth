@@ -11,11 +11,15 @@ import org.bukkit.command.Command
 import org.bukkit.entity.Player
 import java.util.Locale
 
-/** `/register`, `/login`, `/changepassword` and `/pin`. */
-class AuthCommands(private val auth: PaperAuth, private val pinMenu: PinMenu) {
+/** `/register`, `/login`, `/changepassword`, `/pin` and `/captcha`. */
+class AuthCommands(
+    private val auth: PaperAuth,
+    private val pinMenu: PinMenu,
+    private val captcha: CaptchaPrompt,
+) {
 
     private val ours = mutableSetOf<Command>()
-    private val preAuth = auth.settings.register.all + auth.settings.login.all + auth.settings.pin.all
+    private val preAuth = auth.settings.register.all + auth.settings.login.all + auth.settings.pin.all + auth.settings.captcha.all
 
     /**
      * Whether an unauthenticated player may run the command line [message]. A name that another plugin
@@ -29,18 +33,26 @@ class AuthCommands(private val auth: PaperAuth, private val pinMenu: PinMenu) {
 
     fun register() {
         val settings = auth.settings
-        command(settings.register, arguments = 2, usage = "register.usage", authenticated = false) { player, args ->
+        command(settings.register, arguments = 2..2, usage = "register.usage", authenticated = false) { player, args ->
             val name = player.name
             val ip = player.ip
             submit(player, "register.success") { register(name, args[0], args[1], ip) }
         }
-        command(settings.login, arguments = 1, usage = "login.usage", authenticated = false) { player, args ->
+        command(settings.login, arguments = 1..1, usage = "login.usage", authenticated = false) { player, args ->
             val name = player.name
             val ip = player.ip
             submit(player, "login.success") { login(name, args[0], ip) }
         }
-        command(settings.pin, arguments = 0, usage = "pin.usage", authenticated = false) { player, _ ->
+        command(settings.captcha, arguments = 0..1, usage = "captcha.usage", authenticated = false) { player, args ->
+            if (args.isEmpty()) captcha.open(player) else captcha.answer(player, args[0])
+        }
+        command(settings.pin, arguments = 0..0, usage = "pin.usage", authenticated = false) { player, _ ->
             val name = player.name
+            if (!auth.state.captchaPassed(player.uniqueId)) {
+                // Without a challenge yet, the database has not answered since they joined.
+                if (captcha.isPending(player)) captcha.open(player) else auth.messages.send(player, "error.busy")
+                return@command
+            }
             auth.async(player, { java.util.Optional.ofNullable(find(name)) }, failed = { auth.messages.send(player, "error.failed") }) {
                 val user = it.orElse(null)
                 when {
@@ -50,7 +62,7 @@ class AuthCommands(private val auth: PaperAuth, private val pinMenu: PinMenu) {
                 }
             }
         }
-        command(settings.changePassword, arguments = 2, usage = "change.usage", authenticated = true) { player, args ->
+        command(settings.changePassword, arguments = 2..2, usage = "change.usage", authenticated = true) { player, args ->
             val name = player.name
             val ip = player.ip
             submit(player, "change.success") { changePassword(name, args[0], args[1], ip) }
@@ -59,7 +71,7 @@ class AuthCommands(private val auth: PaperAuth, private val pinMenu: PinMenu) {
 
     private fun command(
         command: CommandName,
-        arguments: Int,
+        arguments: IntRange,
         usage: String,
         authenticated: Boolean,
         run: (Player, Array<String>) -> Unit,
@@ -72,7 +84,7 @@ class AuthCommands(private val auth: PaperAuth, private val pinMenu: PinMenu) {
                     player,
                     if (authenticated) "error.not-authenticated" else "error.already-authenticated",
                 )
-                args.size != arguments -> auth.messages.send(player, usage, mapOf("command" to command.name))
+                args.size !in arguments -> auth.messages.send(player, usage, mapOf("command" to command.name))
                 else -> run(player, args)
             }
         }

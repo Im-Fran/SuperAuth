@@ -27,4 +27,13 @@ class AuthStateTest {
         assertFalse(state.isAuthenticated(id))
         assertTrue(state.begin(id))
     }
+
+    @Test
+    fun `a captcha is passed until they leave`() {
+        assertFalse(state.captchaPassed(id))
+        state.passCaptcha(id)
+        assertTrue(state.captchaPassed(id))
+        state.forget(id)
+        assertFalse(state.captchaPassed(id))
+    }
 }

@@ -48,4 +48,13 @@ class PinEntryTest {
         assertEquals("1234" to "4321", entry.submit())
         assertTrue(!entry.confirming)
     }
+
+    @Test
+    fun `takes as many digits as the code has`() {
+        val entry = PinEntry(confirm = false, length = 5)
+        entry.type("1234")
+        assertNull(entry.submit())
+        entry.type("56")
+        assertEquals("12345" to "12345", entry.submit())
+    }
 }

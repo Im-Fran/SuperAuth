@@ -4,7 +4,6 @@ import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.Menu
 import cl.franciscosolis.simplecoreapi.paper.modules.menu.MenuModule
 import cl.franciscosolis.superauth.auth.AuthMethod
-import cl.franciscosolis.superauth.auth.PIN_LENGTH
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Material
@@ -15,7 +14,7 @@ import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 
-/** The PIN pad: a chest that comes back when closed, until its player is authenticated. */
+/** The number pad. The PIN one comes back when closed, until its player is authenticated. */
 class PinMenu(private val auth: PaperAuth) : Listener {
 
     private val menus = requireModule<MenuModule>()
@@ -27,18 +26,34 @@ class PinMenu(private val auth: PaperAuth) : Listener {
         if (!registered && auth.settings.method != AuthMethod.GUI) {
             return auth.messages.send(player, "error.not-pin-server")
         }
-        val menu = menus.create(auth.plugin, auth.messages.get("pin.title", player), rows = 6)
         val entry = PinEntry(confirm = !registered)
-
-        fun status(error: Component? = null) {
-            val prompt = when {
+        val prompt = {
+            when {
                 registered -> "pin.enter"
                 entry.confirming -> "pin.repeat"
                 else -> "pin.choose"
             }
-            val dots = "●".repeat(entry.typed) + "○".repeat(PIN_LENGTH - entry.typed)
+        }
+        keypad(player, "pin.title", entry, prompt) { menu, typed, failed -> check(player, menu, registered, typed, failed) }
+    }
+
+    /** A pad for a code of [length] digits, which may be closed. */
+    fun openCode(player: Player, length: Int, typed: (String) -> Unit) =
+        keypad(player, "captcha.title", PinEntry(confirm = false, length), { "captcha.pad" }) { _, code, _ -> typed(code.first) }
+
+    private fun keypad(
+        player: Player,
+        title: String,
+        entry: PinEntry,
+        prompt: () -> String,
+        confirmed: (Menu, Pair<String, String>, failed: (Component) -> Unit) -> Unit,
+    ) {
+        val menu = menus.create(auth.plugin, auth.messages.get(title, player), rows = 6)
+
+        fun status(error: Component? = null) {
+            val dots = "●".repeat(entry.typed) + "○".repeat(entry.length - entry.typed)
             val lore = listOfNotNull(auth.messages.get("pin.typed", player, mapOf("dots" to dots)), error)
-            menu.set(STATUS, item(Material.BOOK, auth.messages.get(prompt, player), lore))
+            menu.set(STATUS, item(Material.BOOK, auth.messages.get(prompt(), player), lore))
         }
 
         DIGITS.forEachIndexed { digit, slot ->
@@ -56,7 +71,7 @@ class PinMenu(private val auth: PaperAuth) : Listener {
         menu.set(CONFIRM, item(Material.LIME_DYE, auth.messages.get("pin.confirm", player))) {
             val typed = entry.submit()
             status()
-            if (typed != null) check(player, menu, registered, typed) { status(it) }
+            if (typed != null) confirmed(menu, typed) { status(it) }
         }
         menu.set(DISCONNECT, item(Material.OAK_DOOR, auth.messages.get("button.disconnect", player))) {
             auth.tasks.runFor(auth.plugin, player) { player.kick(auth.messages.get("kick.disconnected", player)) }
@@ -90,7 +105,9 @@ class PinMenu(private val auth: PaperAuth) : Listener {
         val menu = event.inventory.getHolder(false) as? Menu ?: return
         if (menu.plugin !== auth.plugin || event.reason == InventoryCloseEvent.Reason.OPEN_NEW) return
         // Opens on the next tick, and only if they are still here.
-        if (!auth.state.isAuthenticated(player.uniqueId)) menu.open(player)
+        val id = player.uniqueId
+        // Before the captcha is passed this is its pad, which they close to look at the map.
+        if (!auth.state.isAuthenticated(id) && auth.state.captchaPassed(id)) menu.open(player)
     }
 
     private fun item(material: Material, name: Component, lore: List<Component> = emptyList(), amount: Int = 1) =

@@ -48,13 +48,17 @@ class BlockListener(
     private val blocked: Set<String>,
     private val isTypedPassword: (String) -> Boolean,
     private val isOwnInventory: (Inventory) -> Boolean = { false },
+    private val holdsCaptcha: (Player) -> Boolean = { false },
     private val warn: (Player) -> Unit,
 ) : Listener {
 
     private fun locked(entity: Entity?) = entity is Player && !state.isAuthenticated(entity.uniqueId)
 
     private fun block(action: String, entity: Entity?, event: Cancellable) {
-        if (action in blocked && locked(entity)) event.isCancelled = true
+        if (!locked(entity)) return
+        // The captcha map stays in their hand, whatever is configured.
+        val forced = action in KEEPS_CAPTCHA && holdsCaptcha(entity as Player)
+        if (action in blocked || forced) event.isCancelled = true
     }
 
     @EventHandler(priority = LOWEST)
@@ -179,5 +183,9 @@ class BlockListener(
         event.keepLevel = true
         event.drops.clear()
         event.setDroppedExp(0)
+    }
+
+    private companion object {
+        val KEEPS_CAPTCHA = setOf("item-drop", "inventory", "interact")
     }
 }

@@ -16,8 +16,11 @@ import java.util.logging.Level
 class SuperAuthPaper : JavaPlugin() {
 
     private var logFilter: LogFilter? = null
+    private var captcha: CaptchaPrompt? = null
 
     override fun onDisable() {
+        // Before the server saves them: nobody keeps the captcha map.
+        captcha?.let { server.onlinePlayers.forEach(it::cancel) }
         logFilter?.uninstall()
     }
 
@@ -48,9 +51,11 @@ class SuperAuthPaper : JavaPlugin() {
         logFilter = LogFilter(secret).also { it.install() }
         val pinMenu = PinMenu(auth)
         server.pluginManager.registerEvents(pinMenu, this)
-        val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth))
+        val captcha = CaptchaPrompt(auth, pinMenu).also { this.captcha = it }
+        server.pluginManager.registerEvents(captcha, this)
+        val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha)
         server.pluginManager.registerEvents(connections, this)
-        val commands = AuthCommands(auth, pinMenu).also { it.register() }
+        val commands = AuthCommands(auth, pinMenu, captcha).also { it.register() }
         server.pluginManager.registerEvents(
             BlockListener(auth.state, commands::allows, settings.blockedActions, { message ->
                 looksLikeTypedPassword(
@@ -61,7 +66,7 @@ class SuperAuthPaper : JavaPlugin() {
                     minLength = settings.passwordLength.first,
                     pin = settings.pin.all.toSet(),
                 )
-            }, pinMenu::owns) { player -> auth.messages.send(player, "warning.password-in-chat") },
+            }, pinMenu::owns, captcha::holds) { player -> auth.messages.send(player, "warning.password-in-chat") },
             this,
         )
         // Enabled with players inside, after a reload: none of them is authenticated.

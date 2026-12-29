@@ -3,7 +3,7 @@ package cl.franciscosolis.superauth.paper
 import cl.franciscosolis.superauth.auth.PIN_LENGTH
 
 /** The digits typed on a PIN pad. With [confirm], a new PIN has to be typed twice. */
-class PinEntry(private val confirm: Boolean) {
+class PinEntry(private val confirm: Boolean, val length: Int = PIN_LENGTH) {
 
     private val digits = StringBuilder()
     private var first: String? = null
@@ -12,7 +12,7 @@ class PinEntry(private val confirm: Boolean) {
     val confirming: Boolean get() = first != null
 
     fun press(digit: Int) {
-        if (digits.length < PIN_LENGTH) digits.append(digit)
+        if (digits.length < length) digits.append(digit)
     }
 
     fun erase() {
@@ -25,7 +25,7 @@ class PinEntry(private val confirm: Boolean) {
 
     /** The PIN and its confirmation, once there is something to check. */
     fun submit(): Pair<String, String>? {
-        if (digits.length < PIN_LENGTH) return null
+        if (digits.length < length) return null
         val pin = digits.toString()
         clear()
         val previous = first

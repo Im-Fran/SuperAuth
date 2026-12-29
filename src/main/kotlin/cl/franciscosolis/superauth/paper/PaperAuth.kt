@@ -53,6 +53,7 @@ class PaperAuth(
         failed: (key: String, values: Map<String, String>) -> Unit,
     ) {
         val id = player.uniqueId
+        if (!state.isAuthenticated(id) && !state.captchaPassed(id)) return failed("error.captcha", emptyMap())
         if (!state.begin(id)) return failed("error.busy", emptyMap())
         async(player, work, failed = { failed("error.failed", emptyMap()) }, finished = { state.end(id) }) { result ->
             val length = settings.passwordLength

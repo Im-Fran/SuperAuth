@@ -13,6 +13,7 @@ import org.bukkit.event.player.AsyncPlayerPreLoginEvent
 import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import java.util.logging.Level
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Who gets in, and what happens between joining and authenticating. */
@@ -20,6 +21,7 @@ class ConnectionListener(
     private val auth: PaperAuth,
     private val pinMenu: PinMenu,
     private val dialog: DialogPrompt,
+    private val captcha: CaptchaPrompt,
 ) : Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -53,11 +55,14 @@ class ConnectionListener(
             auth.background { disconnect(name, ip) }
         }
         auth.state.forget(player.uniqueId)
+        captcha.cancel(player)
     }
 
     /** Asks [player] to authenticate, or lets them straight in if [resume] and their session is open. */
     fun welcome(player: Player, resume: Boolean) {
         auth.state.forget(player.uniqueId)
+        // Also gives back what a map replaced if the server died while they held it.
+        captcha.cancel(player)
         val name = player.name
         val ip = player.ip
         val resumable = resume && mayResume(player.address!!.address, player.isOp)
@@ -73,10 +78,13 @@ class ConnectionListener(
                 auth.state.authenticate(player.uniqueId)
                 auth.messages.send(player, "login.resumed")
             } else {
-                when (method) {
-                    AuthMethod.GUI -> pinMenu.open(player, registered)
-                    AuthMethod.DIALOG -> dialog.open(player, registered)
-                    AuthMethod.COMMANDS -> remind(player, registered)
+                val asksCaptcha = auth.settings.captchaEnabled &&
+                    (!registered || Random.nextDouble() < auth.settings.captchaProbability)
+                if (asksCaptcha) {
+                    captcha.start(player, method) { prompt(player, method, registered) }
+                } else {
+                    auth.state.passCaptcha(player.uniqueId)
+                    prompt(player, method, registered)
                 }
             }
         }
@@ -88,6 +96,14 @@ class ConnectionListener(
         }
         auth.tasks.runFor(auth.plugin, player, delay = auth.settings.maxTime) {
             if (!auth.state.isAuthenticated(player.uniqueId)) player.kick(auth.messages.get("kick.timeout", player))
+        }
+    }
+
+    private fun prompt(player: Player, method: AuthMethod, registered: Boolean) {
+        when (method) {
+            AuthMethod.GUI -> pinMenu.open(player, registered)
+            AuthMethod.DIALOG -> dialog.open(player, registered)
+            AuthMethod.COMMANDS -> remind(player, registered)
         }
     }
 

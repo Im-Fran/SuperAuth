@@ -37,12 +37,13 @@ class BlockListenerTest {
     private lateinit var server: ServerMock
     private lateinit var player: PlayerMock
     private val state = AuthState()
+    private var holding = false
     private lateinit var own: org.bukkit.inventory.Inventory
 
     @BeforeTest
     fun setUp() {
         server = MockBukkit.mock()
-        val listener = BlockListener(state, { it.startsWith("/login") }, Settings.BLOCKED_ACTIONS.toSet(), { false }, { it === own }) {}
+        val listener = BlockListener(state, { it.startsWith("/login") }, Settings.BLOCKED_ACTIONS.toSet(), { false }, { it === own }, { holding }) {}
         server.pluginManager.registerEvents(listener, MockBukkit.createMockPlugin())
         player = server.addPlayer()
         own = server.createInventory(null, 9)
@@ -59,6 +60,18 @@ class BlockListenerTest {
     private fun broke() = BlockBreakEvent(player.location.block, player)
     private fun dropped() = PlayerDropItemEvent(player, player.world.dropItem(player.location, ItemStack(Material.STONE)))
     private fun command(line: String) = PlayerCommandPreprocessEvent(player, line)
+
+    @Test
+    fun `keeps a captcha map in the hand whatever is configured`() {
+        server.pluginManager.clearPlugins()
+        val listener = BlockListener(state, { true }, emptySet(), { false }, holdsCaptcha = { holding }) {}
+        server.pluginManager.registerEvents(listener, MockBukkit.createMockPlugin())
+        fun drop() = PlayerDropItemEvent(player, player.world.dropItem(player.location, ItemStack(Material.MAP)))
+
+        assertFalse(drop().also { server.pluginManager.callEvent(it) }.isCancelled)
+        holding = true
+        assertTrue(drop().also { server.pluginManager.callEvent(it) }.isCancelled)
+    }
 
     @Test
     fun `cancels what an unauthenticated player does`() {

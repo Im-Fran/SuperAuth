@@ -43,6 +43,11 @@ class Settings(config: YamlFile) {
     val blockIpChanges: Boolean = config.getBoolean("ip.block-changes", false)
     /** The method of new accounts. An account keeps the one it was registered with. */
     val method: AuthMethod = parseMethod(config.getString("auth.method", "dialog")!!)
+    val captchaEnabled: Boolean = config.getBoolean("captcha.enabled", true)
+    /** Of asking for it when logging in. Registering always does. */
+    val captchaProbability: Double = config.getDouble("captcha.login-probability", 1.0)
+    val captchaAttempts: Int = config.getInt("captcha.attempts", 3).coerceAtLeast(1)
+    val captcha = command(config, "captcha")
     val register = command(config, "register")
     val login = command(config, "login")
     val changePassword = command(config, "changepassword")
@@ -75,6 +80,11 @@ class Settings(config: YamlFile) {
             "auth.max-seconds" to 60,
             "auth.reminder-seconds" to 3,
             "ip.block-changes" to false,
+            "captcha.enabled" to true,
+            "captcha.login-probability" to 1.0,
+            "captcha.attempts" to 3,
+            "commands.captcha.name" to "captcha",
+            "commands.captcha.aliases" to emptyList<String>(),
             "commands.register.name" to "register",
             "commands.register.aliases" to listOf("reg", "r"),
             "commands.login.name" to "login",
