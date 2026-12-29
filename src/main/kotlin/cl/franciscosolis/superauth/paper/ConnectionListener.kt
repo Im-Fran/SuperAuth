@@ -61,7 +61,7 @@ class ConnectionListener(
         // Who the server itself drops when the one let in here joins.
         val holders = Bukkit.getOnlinePlayers().filterNot {
             it.name.equals(event.name, ignoreCase = true) &&
-                mayEvict(auth.state.isAuthenticated(it.uniqueId), event.address.hostAddress, user?.lastIp)
+                mayEvict(auth.state.isAuthenticated(it.uniqueId), event.address, user?.lastIp)
         }
         val name = refuseJoin(event.name, holders.map { it.name }, user?.name)
         val simple = when {

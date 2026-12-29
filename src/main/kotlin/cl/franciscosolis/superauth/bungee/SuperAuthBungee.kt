@@ -97,7 +97,7 @@ class SuperAuthBungee : Plugin(), Listener {
             } else {
                 database.async {
                     proxy.getPlayer(connection.name)?.let { holder ->
-                        if (auth.mayEvict(holder, connection.name, address.hostAddress)) {
+                        if (auth.mayEvict(holder, connection.name, address)) {
                             holder.disconnect(text(holder, "kick.replaced"))
                         }
                     }

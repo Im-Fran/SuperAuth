@@ -60,7 +60,7 @@ class SuperAuthPaper : JavaPlugin() {
             databaseType = config.getString("database.type").orEmpty().lowercase()
             database = openDatabase(this, config, dataFolder)
             server.messenger.registerOutgoingPluginChannel(this, "BungeeCord")
-            ops = OpGuard(File(dataFolder, "suspended-ops.txt")).also { it.restoreAll() }
+            ops = OpGuard(File(dataFolder, "suspended-ops.txt"), ServerOpList(), logger::warning).also { it.restoreAll() }
             scripts = ScriptStore(File(dataFolder, "scripts"), logger::warning)
             requireModule<PlaceholderModule>().register(this, "superauth") { player, params ->
                 player?.let { placeholder(state, it.uniqueId, params) }
@@ -130,6 +130,7 @@ class SuperAuthPaper : JavaPlugin() {
         logFilter = LogFilter(secretCommands.toSet(), admin = adminCommands.toSet()).also { it.install() }
         val pinMenu = PinMenu(auth)
         server.pluginManager.registerEvents(pinMenu, this)
+        server.pluginManager.registerEvents(OpRevocations(ops), this)
         val captcha = CaptchaPrompt(auth, pinMenu).also { this.captcha = it }
         server.pluginManager.registerEvents(captcha, this)
         val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha, backendAntiVpn(), backendGate(settings, attackMode))

@@ -80,7 +80,7 @@ class ProxyAuth(
     fun played(name: String, duration: Duration) = users.addPlaytime(name, duration)
 
     /** Whether who connects as [name] from [address] may throw out [holder], who has the name. Blocks. */
-    fun mayEvict(holder: Any, name: String, address: String): Boolean =
+    fun mayEvict(holder: Any, name: String, address: InetAddress): Boolean =
         mayEvict(isAuthenticated(holder), address, users.find(name)?.lastIp)
 
     /** `/premium` and `/cracked`. */

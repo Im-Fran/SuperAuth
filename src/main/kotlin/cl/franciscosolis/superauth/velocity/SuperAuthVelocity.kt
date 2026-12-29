@@ -101,7 +101,7 @@ class SuperAuthVelocity @Inject constructor(
         }
         runCatching {
             server.getPlayer(event.username).ifPresent { holder ->
-                if (auth.mayEvict(holder, event.username, address.hostAddress)) holder.disconnect(text(holder, "kick.replaced"))
+                if (auth.mayEvict(holder, event.username, address)) holder.disconnect(text(holder, "kick.replaced"))
             }
             auth.preLogin(event.username, address.hostAddress)
         }

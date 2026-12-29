@@ -138,12 +138,13 @@ class ProxyAuthTest {
 
     @Test
     fun `the owner takes their name back from who did not authenticate`() {
-        users.updateLastIp("fran", "hash", "a")
-        assertTrue(proxy.mayEvict(connection, "Fran", "a"))
-        assertFalse(proxy.mayEvict(connection, "fran", "b"))
-        assertFalse(proxy.mayEvict(connection, "stranger", "a"))
+        val own = java.net.InetAddress.getByName("203.0.113.7")
+        users.updateLastIp("fran", "hash", own.hostAddress)
+        assertTrue(proxy.mayEvict(connection, "Fran", own))
+        assertFalse(proxy.mayEvict(connection, "fran", java.net.InetAddress.getByName("203.0.113.8")))
+        assertFalse(proxy.mayEvict(connection, "stranger", own))
         proxy.authenticate(connection)
-        assertFalse(proxy.mayEvict(connection, "fran", "a"))
+        assertFalse(proxy.mayEvict(connection, "fran", own))
     }
 
     // BungeeCord compares its players by name.

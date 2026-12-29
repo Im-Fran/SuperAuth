@@ -15,6 +15,12 @@
 
 **Sin probar en vivo:** los paquetes de F3+F4, espectador y reglas del juego con un cliente real; `ssl-mode` contra un MySQL remoto.
 
+## Revisión automática posterior
+Tres fallos en las correcciones anteriores, ya resueltos (129 pruebas):
+- El OP volvía con el nivel por defecto, más alto que el de un operador de nivel bajo. Ahora vuelve igual; probado en Paper con niveles 1 y 2.
+- Un `/deop` mientras estaba retirado no hacía nada y el OP volvía. Probado en Paper desde la consola.
+- Desde una IP local, que todos comparten si el proxy no reenvía IP, se podía expulsar a quien se identificaba.
+
 ## Pendiente (menores)
 1. El modo `auto` no avisa en el log al encenderse ni dice si está activo, y los reintentos lo prolongan.
 2. `setpassword` y `unregister` solo expulsan en el servidor donde se escriben.
