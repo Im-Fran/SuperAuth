@@ -34,4 +34,10 @@ class ActionsTest {
         assertEquals(mapOf("player" to "Fran", "papi0" to "<red>boss"), values)
         assertEquals("Hi Fran, rank <red>boss {unknown}", fill(template, values))
     }
+
+    // TextModule.parse names its placeholders <so>, not {so}.
+    @Test
+    fun `turns the variables of a message into tags`() {
+        assertEquals("<player> {unknown} <papi0>", asTags("{player} {unknown} {papi0}", mapOf("player" to "Fran", "papi0" to "x")))
+    }
 }

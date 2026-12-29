@@ -65,7 +65,7 @@ class Extensions(private val auth: PaperAuth) {
         when (action) {
             is Action.Message -> {
                 val (template, values) = variables(player, action.text)
-                text.send(player, text.parse(template, values))
+                text.send(player, text.parse(asTags(template, values), values))
             }
             is Action.Command -> {
                 val (template, values) = variables(player, action.line)

@@ -75,3 +75,7 @@ fun resolve(text: String, known: Map<String, String>, papi: (String) -> String):
 /** [template] with [values] written in, for what is not formatted text: commands and server names. */
 fun fill(template: String, values: Map<String, String>): String =
     values.entries.fold(template) { text, (name, value) -> text.replace("{$name}", value.replace('\n', ' ')) }
+
+/** [template] with its variables written as the `<tags>` that `TextModule.parse` replaces. */
+fun asTags(template: String, values: Map<String, String>): String =
+    values.keys.fold(template) { text, name -> text.replace("{$name}", "<$name>") }
