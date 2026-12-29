@@ -152,7 +152,7 @@ Un lugar aparte donde los jugadores se identifican, sin inventario ni efectos; a
 
 ## Cabezas en el tab
 
-En un servidor `online-mode=false` el cliente no dibuja las caras junto a los nombres. Con `tab.show-heads: true` (por defecto) se dibujan como en un servidor premium, desde la siguiente entrada de cada jugador. Las cuentas premium verificadas muestran su skin; las demás, la cara por defecto. Solo cambia eso: el cliente además aplica su lista de bloqueados, como en un servidor premium.
+En un servidor `online-mode=false` el cliente no dibuja las caras junto a los nombres. Con `tab.show-heads: true` (por defecto), **quien entra como premium** ve el tab como en un servidor premium, desde su siguiente entrada: las cuentas premium con su skin y las demás con la cara por defecto. Quien entra sin premium lo ve como siempre. Al volver con `/cracked` se pierde también la skin. Solo cambia eso: el cliente además aplica su lista de bloqueados, como en un servidor premium.
 
 ## AntiVPN
 

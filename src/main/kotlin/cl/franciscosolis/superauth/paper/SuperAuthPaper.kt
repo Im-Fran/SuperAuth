@@ -50,6 +50,7 @@ class SuperAuthPaper : JavaPlugin() {
     private val verified = VerifiedLogins()
     /** `null` if it cannot be had here: behind a proxy, in online mode, or on a Paper that changed. */
     private var handshake: Handshake? = null
+    private var profiles: ProfileCache? = null
     private var premium: PremiumLogin? = null
     private var tabHeads: TabHeads? = null
     private var commands: List<String> = emptyList()
@@ -94,6 +95,9 @@ class SuperAuthPaper : JavaPlugin() {
     // Nobody is verified without it, and nobody gets in without a password unless verified.
     private fun installHandshake() {
         if (server.serverConfig.isProxyEnabled || server.onlineMode) return
+        profiles = runCatching { ProfileCache() }.onFailure {
+            logger.log(Level.WARNING, "A premium skin may outlast /cracked until a restart on this version of Paper", it)
+        }.getOrNull()
         handshake = runCatching {
             Handshake(logger) { name, ip -> premium?.mustVerify(name, ip) ?: CompletableFuture.completedFuture(false) }
                 .also { it.install() }
@@ -188,7 +192,7 @@ class SuperAuthPaper : JavaPlugin() {
         val authCommands = AuthCommands(auth, pinMenu, captcha, registry).also { it.register() }
         val requests = PremiumRequests(database)
         val administration = Administration(users, sessions, requests)
-        val premium = PremiumLogin(auth, database, users, requests, verified).also { this.premium = it }
+        val premium = PremiumLogin(auth, database, users, requests, verified) { profiles?.forget(it) }.also { this.premium = it }
         // Only where this plugin does the verifying: behind a proxy or in online mode every UUID looks
         // verified, and none of them may be bound or rewritten here.
         if (handshake != null) server.pluginManager.registerEvents(premium, this)

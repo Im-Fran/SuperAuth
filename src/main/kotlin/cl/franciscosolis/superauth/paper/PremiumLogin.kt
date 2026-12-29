@@ -24,6 +24,7 @@ class PremiumLogin(
     private val users: UserRepository,
     private val requests: PremiumRequests,
     private val verified: VerifiedLogins,
+    private val forgetSkin: (name: String) -> Unit,
 ) : Listener {
 
     /** Called off the thread of the connection; a pending request counts only once. */
@@ -39,7 +40,9 @@ class PremiumLogin(
     @EventHandler(priority = EventPriority.LOWEST)
     fun onPreLogin(event: AsyncPlayerPreLoginEvent) {
         val mojang = event.uniqueId
-        val proof = verified.prove(mojang) ?: return
+        // Paper would give who logs in now the skin of whoever was verified with this name before: only
+        // who is verified has shown that it is theirs.
+        val proof = verified.prove(mojang) ?: return forgetSkin(event.name)
         runCatching {
             val user = users.find(event.name)
             if (user != null) {
