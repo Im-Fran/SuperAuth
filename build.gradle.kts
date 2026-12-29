@@ -21,7 +21,7 @@ dependencies {
     compileOnly("cl.franciscosolis.dev:simplecoreapi-bungee:$simpleCoreApi")
     compileOnly("io.papermc.paper:paper-api:$paperApi")
     // Of the server: the handshake of premium mode on a server without a proxy.
-    compileOnly("io.netty:netty-transport:4.2.16.Final")
+    compileOnly("io.netty:netty-transport:4.2.22.Final")
     compileOnly("com.velocitypowered:velocity-api:4.4.1")
     compileOnly("org.apache.logging.log4j:log4j-core:2.26.0")
     compileOnly("net.md-5:bungeecord-api:26.1-R0.1-SNAPSHOT")
