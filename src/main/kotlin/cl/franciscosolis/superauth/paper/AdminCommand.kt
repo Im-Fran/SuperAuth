@@ -1,0 +1,62 @@
+package cl.franciscosolis.superauth.paper
+
+import cl.franciscosolis.simplecoreapi.module.requireModule
+import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
+import org.bukkit.Bukkit
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
+
+/** `/superauth`: "My account" without arguments, administration with them. */
+class AdminCommand(private val auth: PaperAuth, private val actions: AdminActions, private val menus: AccountMenus) {
+
+    fun register() {
+        val command = auth.settings.admin
+        requireModule<CommandModule>().registerCommand(
+            auth.plugin,
+            command.name,
+            command.aliases,
+            tabCompleter = ::complete,
+            executor = ::run,
+        )
+    }
+
+    private fun run(sender: CommandSender, args: Array<String>) {
+        if (args.isEmpty()) {
+            val player = sender as? Player ?: return usage(sender)
+            if (!auth.state.isAuthenticated(player.uniqueId)) return auth.messages.send(player, "error.not-authenticated")
+            return menus.open(player)
+        }
+        val action = AdminAction.entries.find { it.command.equals(args[0], ignoreCase = true) } ?: return usage(sender)
+        val rest = args.drop(1)
+        if (rest.size != arguments(action)) return usage(sender)
+        when (action) {
+            AdminAction.INFO -> actions.info(sender, rest[0])
+            AdminAction.RELOAD -> actions.reload(sender)
+            AdminAction.UNREGISTER -> actions.unregister(sender, rest[0])
+            AdminAction.FORCELOGIN -> actions.forceLogin(sender, rest[0])
+            AdminAction.SETPASSWORD -> actions.setPassword(sender, rest[0], rest[1])
+            AdminAction.PREMIUM -> actions.premium(sender, rest[0])
+            AdminAction.CRACKED -> actions.cracked(sender, rest[0])
+            AdminAction.MIGRATE -> actions.migrate(sender, rest[0])
+        }
+    }
+
+    private fun arguments(action: AdminAction) = when (action) {
+        AdminAction.RELOAD -> 0
+        AdminAction.SETPASSWORD -> 2
+        else -> 1
+    }
+
+    private fun usage(sender: CommandSender) =
+        auth.messages.send(sender, "admin.usage", mapOf("command" to auth.settings.admin.name))
+
+    private fun complete(sender: CommandSender, args: Array<String>): List<String> {
+        val options = when {
+            args.size == 1 -> AdminAction.entries.filter { actions.has(sender, it) }.map { it.command }
+            args.size != 2 || AdminAction.entries.none { actions.has(sender, it) } -> emptyList()
+            args[0].equals("migrate", ignoreCase = true) -> listOf("sqlite", "mysql")
+            else -> Bukkit.getOnlinePlayers().map { it.name }
+        }
+        return options.filter { it.startsWith(args.last(), ignoreCase = true) }
+    }
+}

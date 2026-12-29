@@ -13,13 +13,18 @@ import org.bukkit.event.Listener
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
+import java.util.Collections
+import java.util.WeakHashMap
 
 /** The number pad. The PIN one comes back when closed, until its player is authenticated. */
 class PinMenu(private val auth: PaperAuth) : Listener {
 
     private val menus = requireModule<MenuModule>()
 
-    fun owns(inventory: Inventory): Boolean = (inventory.getHolder(false) as? Menu)?.plugin === auth.plugin
+    private val pads: MutableSet<Menu> = Collections.newSetFromMap(WeakHashMap())
+
+    /** Whether [inventory] is a number pad: the only menu that opens for who has not authenticated. */
+    fun owns(inventory: Inventory): Boolean = inventory.getHolder(false) in pads
 
     fun open(player: Player, registered: Boolean) {
         // A 4 digit account can only be created where the server asks for PINs.
@@ -49,6 +54,7 @@ class PinMenu(private val auth: PaperAuth) : Listener {
         confirmed: (Menu, Pair<String, String>, failed: (Component) -> Unit) -> Unit,
     ) {
         val menu = menus.create(auth.plugin, auth.messages.get(title, player), rows = 6)
+        pads += menu
 
         fun status(error: Component? = null) {
             val dots = "●".repeat(entry.typed) + "○".repeat(entry.length - entry.typed)
@@ -103,7 +109,7 @@ class PinMenu(private val auth: PaperAuth) : Listener {
     fun onClose(event: InventoryCloseEvent) {
         val player = event.player as? Player ?: return
         val menu = event.inventory.getHolder(false) as? Menu ?: return
-        if (menu.plugin !== auth.plugin || event.reason == InventoryCloseEvent.Reason.OPEN_NEW) return
+        if (menu !in pads || event.reason == InventoryCloseEvent.Reason.OPEN_NEW) return
         // Opens on the next tick, and only if they are still here.
         val id = player.uniqueId
         // Before the captcha is passed this is its pad, which they close to look at the map.

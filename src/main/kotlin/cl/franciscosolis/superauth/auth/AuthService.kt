@@ -27,6 +27,8 @@ class AuthService(
 
     fun find(name: String): User? = users.find(name)
 
+    fun users(): List<User> = users.all()
+
     fun register(
         name: String,
         password: String,

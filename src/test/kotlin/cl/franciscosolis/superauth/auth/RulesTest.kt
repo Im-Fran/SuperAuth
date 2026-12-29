@@ -115,6 +115,7 @@ class AdminPasswordInChatTest {
     @Test
     fun `spots an administrator setting a password without the slash`() {
         kotlin.test.assertTrue(typed("superauth setpassword Fran secret123"))
+        kotlin.test.assertTrue(typed("superauth setpassword Fran two words"))
         kotlin.test.assertFalse(typed("superauth info Fran"))
         kotlin.test.assertFalse(typed("superauth is great"))
     }

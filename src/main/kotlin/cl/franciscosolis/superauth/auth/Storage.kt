@@ -17,9 +17,15 @@ fun databaseDefaults(type: String): Map<String, Any> = mapOf(
     "database.password" to "",
 )
 
-fun openDatabase(owner: Any, config: YamlFile, dataFolder: File): Database {
+fun openDatabase(
+    owner: Any,
+    config: YamlFile,
+    dataFolder: File,
+    /** `sqlite` or `mysql`; by default the one configured. */
+    type: String? = config.getString("database.type")?.lowercase(),
+): Database {
     val databases = requireModule<DatabaseModule>()
-    return when (val type = config.getString("database.type")?.lowercase()) {
+    return when (type) {
         "sqlite" -> databases.sqlite(owner, File(dataFolder, "users.db"))
         "mysql" -> databases.mysql(
             owner,

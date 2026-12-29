@@ -1,0 +1,145 @@
+package cl.franciscosolis.superauth.paper
+
+import cl.franciscosolis.superauth.auth.Administration
+import cl.franciscosolis.superauth.auth.AuthResult
+import cl.franciscosolis.superauth.auth.PremiumRequest
+import org.bukkit.Bukkit
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
+
+enum class AdminAction {
+    INFO, RELOAD, UNREGISTER, FORCELOGIN, SETPASSWORD, PREMIUM, CRACKED, MIGRATE;
+
+    val command = name.lowercase()
+    val permission = "superauth.admin.$command"
+}
+
+/**
+ * What the command and the panel both do. Every action checks its own permission, so neither of them
+ * can forget to.
+ */
+class AdminActions(
+    private val auth: PaperAuth,
+    private val administration: Administration,
+    private val captcha: CaptchaPrompt,
+    private val reloadPlugin: () -> Unit,
+    /** Copies the accounts to the database of the type it is given. Blocks. */
+    private val copyTo: (type: String) -> Pair<Int, Int>,
+    private val databaseType: String,
+) {
+
+    fun has(sender: CommandSender, action: AdminAction): Boolean = sender.hasPermission(action.permission) &&
+        (sender !is Player || auth.state.isAuthenticated(sender.uniqueId))
+
+    private fun allowed(sender: CommandSender, action: AdminAction): Boolean =
+        has(sender, action).also { if (!it) say(sender, "error.no-permission") }
+
+    fun info(sender: CommandSender, name: String) {
+        if (!allowed(sender, AdminAction.INFO)) return
+        auth.global(sender, { java.util.Optional.ofNullable(find(name)) }) { found ->
+            val user = found.orElse(null) ?: return@global say(sender, "error.no-account")
+            val online = Bukkit.getPlayerExact(user.name)
+            say(
+                sender,
+                "admin.info",
+                "name" to user.name,
+                "method" to user.method.name.lowercase(),
+                "premium" to (user.premiumUuid?.toString() ?: "✘"),
+                "ip" to (user.lastIp ?: "-"),
+                "online" to if (online == null) "✘" else "✔",
+            )
+        }
+    }
+
+    fun unregister(sender: CommandSender, name: String, done: () -> Unit = {}) {
+        if (!allowed(sender, AdminAction.UNREGISTER)) return
+        auth.global(sender, { administration.unregister(name) }) { removed ->
+            if (!removed) return@global say(sender, "error.no-account")
+            say(sender, "admin.unregistered", "name" to name)
+            kick(name, "kick.unregistered")
+            done()
+        }
+    }
+
+    fun setPassword(sender: CommandSender, name: String, password: String) {
+        if (!allowed(sender, AdminAction.SETPASSWORD)) return
+        auth.global(sender, { setPassword(name, password) }) { result ->
+            val length = auth.settings.passwordLength
+            when (result) {
+                AuthResult.Success -> say(sender, "admin.password-set", "name" to name)
+                AuthResult.NotRegistered -> say(sender, "error.no-account")
+                AuthResult.NotAPin -> say(sender, "error.pin")
+                AuthResult.BadLength -> say(sender, "error.length", "min" to "${length.first}", "max" to "${length.last}")
+                else -> say(sender, "error.failed")
+            }
+        }
+    }
+
+    fun premium(sender: CommandSender, name: String) {
+        if (!allowed(sender, AdminAction.PREMIUM)) return
+        auth.global(sender, { administration.requestPremium(name) }) { result ->
+            when (result) {
+                PremiumRequest.QUEUED -> {
+                    say(sender, "admin.premium-queued", "name" to name)
+                    kick(name, "kick.premium-verify")
+                }
+                PremiumRequest.NOT_REGISTERED -> say(sender, "error.no-account")
+                PremiumRequest.ALREADY_PREMIUM -> say(sender, "admin.already-premium")
+                PremiumRequest.NO_ADDRESS -> say(sender, "admin.no-address")
+            }
+        }
+    }
+
+    fun cracked(sender: CommandSender, name: String, done: () -> Unit = {}) {
+        if (!allowed(sender, AdminAction.CRACKED)) return
+        auth.global(sender, { administration.cracked(name) }) { changed ->
+            if (!changed) return@global say(sender, "admin.not-premium")
+            say(sender, "admin.cracked", "name" to name)
+            kick(name, "kick.cracked")
+            done()
+        }
+    }
+
+    fun forceLogin(sender: CommandSender, name: String) {
+        if (!allowed(sender, AdminAction.FORCELOGIN)) return
+        val player = Bukkit.getPlayerExact(name) ?: return say(sender, "error.not-online")
+        if (auth.state.isAuthenticated(player.uniqueId)) return say(sender, "admin.already-authenticated")
+        captcha.cancel(player)
+        auth.state.passCaptcha(player.uniqueId)
+        auth.authenticate(player)
+        // Whatever was asking them for a password.
+        player.closeDialog()
+        player.closeInventory()
+        auth.messages.send(player, "login.forced")
+        say(sender, "admin.forced", "name" to player.name)
+    }
+
+    fun reload(sender: CommandSender) {
+        if (!allowed(sender, AdminAction.RELOAD)) return
+        runCatching(reloadPlugin).fold(
+            { say(sender, "admin.reloaded") },
+            {
+                auth.plugin.logger.warning("Not reloaded: ${it.message}")
+                say(sender, "admin.reload-failed")
+            },
+        )
+    }
+
+    fun migrate(sender: CommandSender, type: String) {
+        if (!allowed(sender, AdminAction.MIGRATE)) return
+        val target = type.lowercase()
+        if (target !in listOf("sqlite", "mysql") || target == databaseType) {
+            return say(sender, "admin.migrate-usage", "type" to databaseType)
+        }
+        auth.global(sender, { copyTo(target) }) { (copied, kept) ->
+            say(sender, "admin.migrated", "copied" to "$copied", "kept" to "$kept", "type" to target)
+        }
+    }
+
+    private fun kick(name: String, key: String) {
+        Bukkit.getPlayerExact(name)?.let { it.kick(auth.messages.get(key, it)) }
+    }
+
+    private fun say(sender: CommandSender, key: String, vararg values: Pair<String, String>) =
+        auth.messages.send(sender, key, values.toMap())
+}

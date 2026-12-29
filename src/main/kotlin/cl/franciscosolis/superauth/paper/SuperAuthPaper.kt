@@ -3,12 +3,19 @@ package cl.franciscosolis.superauth.paper
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.paper.modules.files.yaml
+import cl.franciscosolis.simplecoreapi.modules.database.Database
+import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
+import cl.franciscosolis.simplecoreapi.paper.modules.command.CommandModule
+import cl.franciscosolis.superauth.auth.Administration
 import cl.franciscosolis.superauth.auth.AttemptLimiter
+import cl.franciscosolis.superauth.auth.PremiumRequests
+import cl.franciscosolis.superauth.auth.copyUsers
 import cl.franciscosolis.superauth.auth.AuthService
 import cl.franciscosolis.superauth.auth.SessionStore
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.looksLikeTypedPassword
 import cl.franciscosolis.superauth.auth.openDatabase
+import org.bukkit.event.HandlerList
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.logging.Level
 
@@ -17,6 +24,12 @@ class SuperAuthPaper : JavaPlugin() {
 
     private var logFilter: LogFilter? = null
     private var captcha: CaptchaPrompt? = null
+    /** Survives a reload: nobody has to authenticate again because of it. */
+    private val state = AuthState()
+    private var commands: List<String> = emptyList()
+    private lateinit var config: YamlFile
+    private lateinit var database: Database
+    private lateinit var databaseType: String
 
     override fun onDisable() {
         // Before the server saves them: nobody keeps the captcha map.
@@ -26,38 +39,72 @@ class SuperAuthPaper : JavaPlugin() {
 
     override fun onEnable() {
         // Any failure here would leave an offline server running without authentication.
-        runCatching(::start).onFailure {
-            logger.log(Level.SEVERE, "SuperAuth could not start, shutting the server down", it)
-            server.shutdown()
-        }
+        runCatching {
+            config = requireModule<FilesModule>().yaml(this, "config.yml", Settings.DEFAULTS)
+            databaseType = config.getString("database.type").orEmpty().lowercase()
+            database = openDatabase(this, config, dataFolder)
+            start()
+        }.onFailure(::shutdown)
     }
 
+    private fun shutdown(cause: Throwable) {
+        logger.log(Level.SEVERE, "SuperAuth could not start, shutting the server down", cause)
+        server.shutdown()
+    }
+
+    /** Reads the configuration and the texts again. The database stays as it was until a restart. */
+    private fun reload() {
+        val before = databaseSettings()
+        // Fails here on a broken file, with everything still in place.
+        config.reload()
+        config.applyDefaults(Settings.DEFAULTS)
+        Settings(config)
+        if (databaseSettings() != before) logger.warning("database.* changed: it applies after a restart")
+
+        server.onlinePlayers.filterNot { state.isAuthenticated(it.uniqueId) }.forEach {
+            captcha?.cancel(it)
+            it.closeDialog()
+            it.closeInventory()
+        }
+        // The old listeners and filter stay until the new ones are in, so there is no gap.
+        val listeners = HandlerList.getRegisteredListeners(this).map { it.listener }.toSet()
+        val filter = logFilter
+        val names = commands
+        runCatching(::start).onFailure(::shutdown)
+        listeners.forEach(HandlerList::unregisterAll)
+        filter?.uninstall()
+        (names - commands.toSet()).forEach { requireModule<CommandModule>().unregisterCommand(this, it) }
+    }
+
+    private fun databaseSettings() = config.section("database")?.toMap()
+
     private fun start() {
-        val file = requireModule<FilesModule>().yaml(this, "config.yml", Settings.DEFAULTS)
-        val settings = Settings(file)
+        val settings = Settings(config)
         if (settings.unknownActions.isNotEmpty()) {
             logger.warning("Unknown blocked-actions ${settings.unknownActions}: blocking every action")
         }
-        val database = openDatabase(this, file, dataFolder)
-        val service = AuthService(
-            UserRepository(database),
-            AttemptLimiter(database, settings.limits),
-            SessionStore(database, settings.session),
-            settings.passwordLength,
-        )
-        val auth = PaperAuth(this, service, AuthState(), settings, Messages(this, settings.language), database)
+        val users = UserRepository(database)
+        val sessions = SessionStore(database, settings.session)
+        val service = AuthService(users, AttemptLimiter(database, settings.limits), sessions, settings.passwordLength)
+        val auth = PaperAuth(this, service, state, settings, Messages(this, settings.language), database)
         // Before the commands exist, so that no password is ever logged.
         val secret = listOf(settings.register, settings.login, settings.changePassword, settings.pin).flatMap { it.all }.toSet()
-        logFilter = LogFilter(secret).also { it.install() }
+        logFilter = LogFilter(secret, admin = settings.admin.all.toSet()).also { it.install() }
         val pinMenu = PinMenu(auth)
         server.pluginManager.registerEvents(pinMenu, this)
         val captcha = CaptchaPrompt(auth, pinMenu).also { this.captcha = it }
         server.pluginManager.registerEvents(captcha, this)
         val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha)
         server.pluginManager.registerEvents(connections, this)
-        val commands = AuthCommands(auth, pinMenu, captcha).also { it.register() }
+        val authCommands = AuthCommands(auth, pinMenu, captcha).also { it.register() }
+        val administration = Administration(users, sessions, PremiumRequests(database))
+        val actions = AdminActions(auth, administration, captcha, ::reload, { type -> copy(users, type) }, databaseType)
+        AdminCommand(auth, actions, AccountMenus(auth, actions)).register()
+        commands = listOf(
+            settings.register, settings.login, settings.changePassword, settings.pin, settings.captcha, settings.admin,
+        ).map { it.name }
         server.pluginManager.registerEvents(
-            BlockListener(auth.state, commands::allows, settings.blockedActions, { message ->
+            BlockListener(state, authCommands::allows, settings.blockedActions, { message ->
                 looksLikeTypedPassword(
                     message,
                     login = settings.login.all.toSet(),
@@ -65,11 +112,16 @@ class SuperAuthPaper : JavaPlugin() {
                     other = settings.changePassword.all.toSet(),
                     minLength = settings.passwordLength.first,
                     pin = settings.pin.all.toSet(),
+                    admin = settings.admin.all.toSet(),
                 )
             }, pinMenu::owns, captcha::holds) { player -> auth.messages.send(player, "warning.password-in-chat") },
             this,
         )
-        // Enabled with players inside, after a reload: none of them is authenticated.
-        server.onlinePlayers.forEach { connections.welcome(it, resume = false) }
+        // Enabled or reloaded with players inside.
+        server.onlinePlayers.filterNot { state.isAuthenticated(it.uniqueId) }
+            .forEach { connections.welcome(it, resume = false) }
     }
+
+    private fun copy(users: UserRepository, type: String): Pair<Int, Int> =
+        openDatabase(this, config, dataFolder, type).use { copyUsers(users, UserRepository(it)) }
 }

@@ -84,6 +84,8 @@ class ConnectionListener(
             },
             failed = { player.kick(auth.messages.get("kick.unavailable", player)) },
         ) { (registered, method, premium, resumed) ->
+            // An administrator may have let them in while the database answered.
+            if (auth.state.isAuthenticated(player.uniqueId)) return@async
             if (premium || resumed) {
                 auth.authenticate(player)
                 auth.messages.send(player, if (premium) "login.premium" else "login.resumed")

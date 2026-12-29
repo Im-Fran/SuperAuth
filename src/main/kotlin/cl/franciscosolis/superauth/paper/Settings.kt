@@ -54,6 +54,7 @@ class Settings(config: YamlFile) {
     val login = command(config, "login")
     val changePassword = command(config, "changepassword")
     val pin = command(config, "pin")
+    val admin = command(config, "superauth")
     private val actions = parseBlockedActions(config.getStringList("blocked-actions", BLOCKED_ACTIONS))
     val blockedActions: Set<String> = actions.first
     val unknownActions: List<String> = actions.second
@@ -96,6 +97,8 @@ class Settings(config: YamlFile) {
             "commands.changepassword.aliases" to emptyList<String>(),
             "commands.pin.name" to "pin",
             "commands.pin.aliases" to listOf("auth"),
+            "commands.superauth.name" to "superauth",
+            "commands.superauth.aliases" to listOf("sauth"),
             "blocked-actions" to BLOCKED_ACTIONS,
         )
     }

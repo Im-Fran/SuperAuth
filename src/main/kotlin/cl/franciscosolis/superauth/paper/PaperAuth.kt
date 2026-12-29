@@ -6,6 +6,7 @@ import cl.franciscosolis.simplecoreapi.paper.modules.messaging.MessagingModule
 import cl.franciscosolis.simplecoreapi.paper.modules.tasks.TasksModule
 import cl.franciscosolis.superauth.auth.AuthResult
 import cl.franciscosolis.superauth.auth.AuthService
+import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import java.util.logging.Level
@@ -50,6 +51,20 @@ class PaperAuth(
                 if (error != null) {
                     plugin.logger.log(Level.SEVERE, "Authentication failed for ${player.name}", error)
                     failed()
+                } else {
+                    then(result)
+                }
+            }
+        }
+    }
+
+    /** As [async], for whoever runs an administration command: [then] runs on the main thread. */
+    fun <T : Any> global(sender: CommandSender, work: AuthService.() -> T, then: (T) -> Unit) {
+        database.async { service.work() }.whenComplete { result, error ->
+            tasks.run(plugin) {
+                if (error != null) {
+                    plugin.logger.log(Level.SEVERE, "Could not do what ${sender.name} asked", error)
+                    messages.send(sender, "error.failed")
                 } else {
                     then(result)
                 }
