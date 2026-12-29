@@ -44,6 +44,8 @@ class ConnectionListener(
     private val antiVpn: AntiVpn?,
     /** `null` when a proxy does it. */
     private val gate: AttackGate?,
+    /** Who Mojang verified on this server, without a proxy. */
+    private val verified: VerifiedLogins = VerifiedLogins(),
 ) : Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -123,6 +125,8 @@ class ConnectionListener(
         val name = player.name
         val ip = player.ip
         val uuid = player.uniqueId
+        // Without a proxy their UUID is the offline one, and Mojang's was noted on the way in.
+        val mojang = verified.take(name, player.address!!.address) ?: uuid
         val turn = auth.state.newTurn(uuid)
         val resumable = resume && mayResume(player.address!!.address, player.isOp || auth.ops.isSuspended(uuid))
         // Before anything else can happen: they may not be who they say.
@@ -134,7 +138,7 @@ class ConnectionListener(
                 Join(
                     registered = user != null,
                     method = user?.method ?: auth.settings.method,
-                    premium = isPremiumLogin(auth.settings.premiumAutologin, user, uuid),
+                    premium = isPremiumLogin(auth.settings.premiumAutologin, user, mojang),
                     premiumAccount = user?.premium == true,
                     resumed = resumable && resume(name, ip),
                 )

@@ -24,6 +24,7 @@ import cl.franciscosolis.superauth.auth.openDatabase
 import org.bukkit.event.HandlerList
 import org.bukkit.plugin.java.JavaPlugin
 import java.io.File
+import java.util.concurrent.CompletableFuture
 import java.util.logging.Level
 import kotlin.time.Duration.Companion.seconds
 
@@ -46,6 +47,10 @@ class SuperAuthPaper : JavaPlugin() {
     private lateinit var stash: Stash
     /** Survives a reload: nobody has to authenticate again because of it. */
     private val state = AuthState()
+    private val verified = VerifiedLogins()
+    /** `null` if it cannot be had here: behind a proxy, in online mode, or on a Paper that changed. */
+    private var handshake: Handshake? = null
+    private var premium: PremiumLogin? = null
     private var commands: List<String> = emptyList()
     /** Also the names commands had before a reload: someone may still type one, with their password. */
     private val secretCommands = mutableSetOf<String>()
@@ -55,6 +60,7 @@ class SuperAuthPaper : JavaPlugin() {
     private lateinit var databaseType: String
 
     override fun onDisable() {
+        runCatching { handshake?.uninstall() }
         // Before the server saves them: nobody keeps the captcha map.
         captcha?.let { server.onlinePlayers.forEach(it::cancel) }
         if (::stash.isInitialized) server.onlinePlayers.forEach(stash::restore)
@@ -77,7 +83,19 @@ class SuperAuthPaper : JavaPlugin() {
                 player?.let { placeholder(state, it.uniqueId, params) }
             }
             start()
+            installHandshake()
         }.onFailure(::shutdown)
+    }
+
+    // Nobody is verified without it, and nobody gets in without a password unless verified.
+    private fun installHandshake() {
+        if (server.serverConfig.isProxyEnabled || server.onlineMode) return
+        handshake = runCatching {
+            Handshake(logger) { name, ip -> premium?.mustVerify(name, ip) ?: CompletableFuture.completedFuture(false) }
+                .also { it.install() }
+        }.onFailure {
+            logger.log(Level.SEVERE, "Premium mode cannot work on this version of Paper: premium players use their password", it)
+        }.getOrNull()
     }
 
     // Here and now: nothing left in the background would be written.
@@ -151,10 +169,20 @@ class SuperAuthPaper : JavaPlugin() {
         )
         val captcha = CaptchaPrompt(auth, pinMenu).also { this.captcha = it }
         server.pluginManager.registerEvents(captcha, this)
-        val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha, backendAntiVpn(), backendGate(settings, attackMode))
+        val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha, backendAntiVpn(), backendGate(settings, attackMode), verified)
         server.pluginManager.registerEvents(connections, this)
         val authCommands = AuthCommands(auth, pinMenu, captcha, registry).also { it.register() }
-        val administration = Administration(users, sessions, PremiumRequests(database))
+        val requests = PremiumRequests(database)
+        val administration = Administration(users, sessions, requests)
+        val premium = PremiumLogin(auth, database, users, requests, verified).also { this.premium = it }
+        server.pluginManager.registerEvents(premium, this)
+        // Behind a proxy these are its commands.
+        val premiumCommands = if (settings.premiumAutologin && !server.serverConfig.isProxyEnabled && !server.onlineMode) {
+            listOf("premium" to true, "cracked" to false)
+        } else emptyList()
+        premiumCommands.forEach { (name, on) ->
+            registry.register(name, emptyList()) { sender, args -> premium.command(sender, on, args) }
+        }
         val actions = AdminActions(auth, administration, captcha, ::reload, { type -> copy(users, type) }, databaseType, attackMode)
         val accounts = AccountMenus(auth, actions)
         val scriptMenus = ScriptMenus(auth, actions)
@@ -167,7 +195,7 @@ class SuperAuthPaper : JavaPlugin() {
         AdminCommand(auth, actions, accounts, scriptMenus, configMenus, registry).register()
         commands = listOf(
             settings.register, settings.login, settings.changePassword, settings.pin, settings.captcha, settings.admin,
-        ).map { it.name }
+        ).map { it.name } + premiumCommands.map { it.first }
         server.pluginManager.registerEvents(
             BlockListener(state, authCommands::allows, settings.blockedActions, { message ->
                 looksLikeTypedPassword(

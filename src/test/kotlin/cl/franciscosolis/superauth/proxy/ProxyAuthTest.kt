@@ -2,6 +2,7 @@ package cl.franciscosolis.superauth.proxy
 
 import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.auth.PremiumRequests
+import cl.franciscosolis.superauth.auth.Reply
 import cl.franciscosolis.superauth.auth.User
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.testDatabase

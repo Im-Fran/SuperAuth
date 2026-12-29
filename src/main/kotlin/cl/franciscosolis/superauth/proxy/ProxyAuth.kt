@@ -2,6 +2,8 @@ package cl.franciscosolis.superauth.proxy
 
 import cl.franciscosolis.superauth.auth.AttackGate
 import cl.franciscosolis.superauth.auth.PremiumRequests
+import cl.franciscosolis.superauth.auth.Reply
+import cl.franciscosolis.superauth.auth.changePremium
 import cl.franciscosolis.superauth.auth.UserRepository
 import cl.franciscosolis.superauth.auth.Verdict
 import cl.franciscosolis.superauth.auth.mayEvict
@@ -14,9 +16,6 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
-
-/** The key of a message for the player, and whether they have to reconnect. */
-data class Reply(val key: String, val kick: Boolean = false)
 
 /**
  * What a proxy decides, the same on Velocity and BungeeCord. A connection is the player object of
@@ -86,19 +85,7 @@ class ProxyAuth(
     /** `/premium` and `/cracked`. */
     fun change(connection: Any, name: String, ip: String, premium: Boolean, confirmed: Boolean): Reply {
         if (!isAuthenticated(connection)) return Reply("proxy.not-authenticated")
-        val user = users.find(name) ?: return Reply("proxy.not-registered")
-        return when {
-            user.premium == premium -> Reply(if (premium) "proxy.already-premium" else "proxy.already-cracked")
-            !confirmed -> Reply(if (premium) "premium.warning" else "cracked.warning")
-            premium -> {
-                requests.request(name, ip)
-                Reply("premium.verify", kick = true)
-            }
-            else -> {
-                users.setPremium(name, null)
-                Reply("cracked.done", kick = true)
-            }
-        }
+        return changePremium(users, requests, name, ip, premium, confirmed)
     }
 
     /** Until authenticated [connection] only goes to [authServer]. */

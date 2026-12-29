@@ -4,6 +4,7 @@ import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.translations.TranslationsModule
 import cl.franciscosolis.simplecoreapi.paper.modules.text.TextModule
 import cl.franciscosolis.simplecoreapi.paper.modules.translations.open
+import cl.franciscosolis.superauth.proxy.PROXY_TEXTS
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
@@ -16,7 +17,10 @@ class Messages(plugin: Plugin, defaultLocale: Locale) {
     private val text = requireModule<TextModule>()
     private val translations = requireModule<TranslationsModule>().open(
         plugin,
-        mapOf(Locale.ENGLISH to ENGLISH, Locale.forLanguageTag("es") to SPANISH),
+        mapOf(
+            Locale.ENGLISH to ENGLISH + premium(Locale.ENGLISH) + STANDALONE_ENGLISH,
+            SPANISH_LOCALE to SPANISH + premium(SPANISH_LOCALE) + STANDALONE_SPANISH,
+        ),
         defaultLocale,
     )
 
@@ -29,7 +33,26 @@ class Messages(plugin: Plugin, defaultLocale: Locale) {
 
     companion object {
         val LANGUAGES = listOf("es", "en")
-        val KEYS: Set<String> get() = ENGLISH.keys
+        val KEYS: Set<String> get() = ENGLISH.keys + premium(Locale.ENGLISH).keys
+
+        private val SPANISH_LOCALE = Locale.forLanguageTag("es")
+
+        /** The texts of `/premium` are those of the proxy. */
+        private fun premium(locale: Locale) = PROXY_TEXTS.getValue(locale)
+            .filterKeys { it.substringBefore('.') in setOf("premium", "cracked", "proxy") }
+
+        // Without a proxy the UUID is kept, unlike what the proxy warns about.
+        private val STANDALONE_ENGLISH = mapOf(
+            "premium.warning" to "<yellow>Premium mode skips the password: Mojang checks your account each time you join. " +
+                "Without the Mojang account of this name you will not pass. Type /premium confirm",
+            "cracked.warning" to "<yellow>You will use your password again. Type /cracked confirm",
+        )
+
+        private val STANDALONE_SPANISH = mapOf(
+            "premium.warning" to "<yellow>El modo premium no pide clave: Mojang comprueba tu cuenta cada vez que entras. " +
+                "Sin la cuenta de Mojang de este nombre no pasarás. Escribe /premium confirm",
+            "cracked.warning" to "<yellow>Volverás a usar tu clave. Escribe /cracked confirm",
+        )
 
         private val ENGLISH = mapOf(
             "register.usage" to "<yellow>Register with /{command} \\<password> \\<password>",
@@ -128,6 +151,7 @@ class Messages(plugin: Plugin, defaultLocale: Locale) {
             "error.not-online" to "<red>That player is not connected.",
             "kick.unregistered" to "<yellow>Your account was removed.",
             "kick.premium-verify" to "<yellow>Join again within 5 minutes so that Mojang can verify your account.",
+            "kick.premium-mismatch" to "<red>This account belongs to another Mojang account.",
             "kick.cracked" to "<yellow>Premium mode is off. Join again.",
             "title.register" to "<green>Welcome!",
             "title.register-sub" to "<gray>Your account is ready",
@@ -314,6 +338,7 @@ class Messages(plugin: Plugin, defaultLocale: Locale) {
             "error.not-online" to "<red>Ese jugador no está conectado.",
             "kick.unregistered" to "<yellow>Tu cuenta se eliminó.",
             "kick.premium-verify" to "<yellow>Vuelve a entrar antes de 5 minutos para que Mojang verifique tu cuenta.",
+            "kick.premium-mismatch" to "<red>Esta cuenta pertenece a otra cuenta de Mojang.",
             "kick.cracked" to "<yellow>Modo premium desactivado. Vuelve a entrar.",
             "title.register" to "<green>¡Te damos la bienvenida!",
             "title.register-sub" to "<gray>Tu cuenta está lista",

@@ -1,6 +1,8 @@
 # Premium verificado en Paper sin proxy
 
-Estado: propuesta del 2026-12-29, sin aprobar ni programar.
+Estado: aprobado el 2026-12-29.
+
+Tomado de FastLogin (MIT, commit 9486138): pedir cifrado solo a las cuentas marcadas, nada mientras el plugin no esté listo, y la skin del perfil verificado. No se copia código. FastLogin rehace la criptografía y reenvía un paquete falso; aquí se encarga el propio `handleKey` de Paper.
 
 ## Objetivo
 En un Paper `online-mode=false` sin proxy, una cuenta que active `/premium` entra sin clave **solo** si Mojang confirma que quien se conecta es su dueño.

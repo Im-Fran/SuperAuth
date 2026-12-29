@@ -20,6 +20,19 @@ Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [Simpl
 
 Antes de la clave, el jugador recibe en la mano un mapa con un código de 5 caracteres (solo cifras con `gui`). Con un clic abre el diálogo o el teclado para escribirlo, y puede cerrarlo para volver a mirar; `/captcha <código>` sirve siempre. Se pide al registrarse y en cada inicio de sesión (`captcha.login-probability`); una sesión reanudada no. Al tercer error se expulsa. El objeto que tenía en la mano vuelve después.
 
+## Modo premium sin proxy
+
+En un Paper `online-mode=false` sin proxy, con `premium.autologin: true` (solo un operador puede activarlo), `/premium` funciona así:
+
+1. El jugador escribe `/premium confirm` y vuelve a entrar antes de 5 minutos.
+2. El servidor le pide cifrado y pregunta a Mojang si es el dueño de ese nombre, como haría en modo online. Si no, lo desconecta; la petición se gasta y al volver a entrar usa su clave.
+3. Desde entonces entra sin clave, con su skin. **Conserva su UUID offline**, así que no pierde inventario ni permisos. `/cracked confirm` lo desactiva.
+
+- Si Mojang no responde, las cuentas premium no pueden entrar mientras dure.
+- Usa clases internas de Paper: probado con 26.3. Si una versión nueva las cambia, lo avisa en el log al arrancar y las cuentas premium vuelven a usar su clave.
+- No sirve para Bedrock (Geyser).
+- La idea viene de [FastLogin](https://github.com/TuxCoding/FastLogin) (MIT); no usa su código ni lo necesita, y no conviene instalar ambos.
+
 ## Modo premium (con proxy)
 
 El dueño de una cuenta de Mojang puede entrar sin clave:
