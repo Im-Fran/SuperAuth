@@ -27,7 +27,7 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
             item(Material.ARROW, text(player, "admin.next")),
         )
         menu.set(NEW, item(Material.EMERALD, text(player, "scripts.new"))) {
-            ask(player, "scripts.name", "") { name ->
+            ask(player, "scripts.name", "", { open(player) }) { name ->
                 if (!isScriptName(name) || scripts.get(name) != null) {
                     auth.messages.send(player, "scripts.invalid-name")
                     open(player)
@@ -57,12 +57,12 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
             update { it.copy(on = When.entries[(it.on.ordinal + 1) % When.entries.size]) }
         }
         button(EVERY, Material.REPEATER, text(player, "scripts.every", "${script.every}")) {
-            ask(player, "scripts.value", "${script.every}") { value ->
+            ask(player, "scripts.value", "${script.every}", { edit(player, name) }) { value ->
                 update { it.copy(every = value.trim().toIntOrNull()?.coerceIn(0, 3600) ?: it.every) }
             }
         }
         button(PERMISSION, Material.NAME_TAG, text(player, "scripts.permission", script.permission.ifBlank { "-" })) {
-            ask(player, "scripts.value", script.permission) { value -> update { it.copy(permission = value.trim()) } }
+            ask(player, "scripts.value", script.permission, { edit(player, name) }) { value -> update { it.copy(permission = value.trim()) } }
         }
         val (dye, state) = if (script.enabled) Material.LIME_DYE to "scripts.enabled" else Material.GRAY_DYE to "scripts.disabled"
         button(ENABLED, dye, text(player, state)) { update { it.copy(enabled = !it.enabled) } }
@@ -70,17 +70,28 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
         script.actions.take(MAX_SHOWN).forEachIndexed { index, line ->
             menu.set(FIRST_ACTION + index, item(Material.PAPER, plain(line), listOf(text(player, "scripts.action-help")))) { click ->
                 when {
-                    click.isShiftClick -> update { it.copy(actions = it.actions.filterIndexed { i, _ -> i != index }) }
+                    click.isShiftClick -> auth.confirm(
+                        player,
+                        auth.messages.get("config.confirm-remove", player),
+                        text(player, "config.remove"),
+                        { edit(player, name) },
+                        item(Material.PAPER, plain(line)),
+                    ) { update { it.copy(actions = it.actions.filterIndexed { i, _ -> i != index }) } }
                     click.isRightClick -> update {
                         val lines = it.actions.toMutableList()
                         if (index > 0) lines.add(index - 1, lines.removeAt(index))
                         it.copy(actions = lines)
                     }
-                    else -> ask(player, "scripts.value", line) { value ->
+                    else -> ask(player, "scripts.value", line, { edit(player, name) }) { value ->
                         update { it.copy(actions = it.actions.mapIndexed { i, old -> if (i == index) value else old }) }
                     }
                 }
             }
+        }
+
+        if (script.actions.size > MAX_SHOWN) {
+            val more = text(player, "menu.more", "${script.actions.size - MAX_SHOWN}")
+            menu.set(MORE, item(Material.BOOK, more))
         }
 
         fun add(line: String) = update { it.copy(actions = it.actions + line) }
@@ -91,7 +102,7 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
             Triple(44, Material.COMMAND_BLOCK, ""),
         ).forEach { (slot, material, type) ->
             button(slot, material, text(player, "scripts.add-${type.ifEmpty { "other" }}")) {
-                ask(player, "scripts.value", "") { value -> add("$type $value".trim()) }
+                ask(player, "scripts.value", "", { edit(player, name) }) { value -> add("$type $value".trim()) }
             }
         }
         button(38, Material.ENDER_PEARL, text(player, "scripts.add-teleport")) {
@@ -112,14 +123,12 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
     }
 
     private fun confirmDelete(player: Player, name: String) {
-        val menu = menu(player, rows = 3)
-        menu.set(11, item(Material.LIME_DYE, text(player, "scripts.delete"))) {
+        val title = auth.messages.get("scripts.confirm-delete", player, mapOf("value" to name))
+        auth.confirm(player, title, text(player, "scripts.delete"), { edit(player, name) }) {
             val script = scripts.get(name)
             if (script != null && allowed(player) && mayDo(player, script, null)) scripts.delete(name)
             open(player)
         }
-        menu.set(15, item(Material.BARRIER, text(player, "scripts.back"))) { edit(player, name) }
-        menu.open(player)
     }
 
     /**
@@ -146,7 +155,7 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
     private fun allowed(player: Player): Boolean = actions.has(player, AdminAction.SCRIPTS)
         .also { if (!it) auth.messages.send(player, "error.no-permission") }
 
-    private fun ask(player: Player, label: String, initial: String, then: (String) -> Unit) {
+    private fun ask(player: Player, label: String, initial: String, cancelled: () -> Unit, then: (String) -> Unit) {
         // A dialog would be left under their inventory.
         auth.platform.runFor(player) {
             player.closeInventory()
@@ -155,7 +164,9 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
                 player,
                 auth.messages.get("scripts.title", player),
                 listOf(field),
-                submit = auth.messages.get("button.accept", player),
+                submit = auth.messages.get("button.save", player),
+                cancel = auth.messages.get("menu.cancel", player),
+                onCancel = cancelled,
             ) { then(it.getValue("value")) }
         }
     }
@@ -189,6 +200,7 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
         const val ENABLED = 8
         const val FIRST_ACTION = 9
         const val MAX_SHOWN = 27
+        const val MORE = 47
         const val MAX_LINE = 256
     }
 }

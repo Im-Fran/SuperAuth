@@ -4,6 +4,7 @@ import cl.franciscosolis.superauth.auth.User
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -59,8 +60,14 @@ class AccountMenus(
             "off" to Material.BARRIER,
             "rebuild" to Material.BRICKS,
         )
+        val current = when (val spawn = auth.spawn.current) {
+            null -> "off"
+            is Spawn.Lobbied -> spawn.lobby.id
+            is Spawn.Point -> "here"
+        }
         choices.forEachIndexed { index, (choice, material) ->
-            menu.set(FIRST_CHOICE + index, item(player, material, "lobby.$choice")) {
+            val name = auth.messages.get("lobby.$choice", player)
+            menu.set(FIRST_CHOICE + index, auth.menuItem(player, material, name, current = choice == current)) {
                 menu.close(player)
                 actions.lobby(player, choice)
             }
@@ -141,18 +148,15 @@ class AccountMenus(
     }
 
     private fun confirmDelete(player: Player, name: String) {
-        val menu = menu(player, "admin.confirm-delete", rows = 3)
-        menu.set(PASSWORD, item(player, Material.LIME_DYE, "admin.delete")) {
-            menu.close(player)
+        val title = auth.messages.get("admin.confirm-delete", player, mapOf("name" to name))
+        auth.confirm(player, title, auth.messages.get("admin.delete", player), { openUser(player, name) }) {
             actions.unregister(player, name) { openUsers(player) }
         }
-        menu.set(PREMIUM, item(player, Material.BARRIER, "admin.back")) { openUser(player, name) }
-        menu.open(player)
     }
 
     private fun setPassword(player: Player, name: String) {
         val field = Field("new", auth.messages.get("account.field-new", player), auth.settings.passwordLength.last)
-        form(player, "admin.set-password", listOf(field)) { actions.setPassword(player, name, it.getValue("new")) }
+        form(player, "admin.set-password", listOf(field), cancelled = { openUser(player, name) }) { actions.setPassword(player, name, it.getValue("new")) }
     }
 
     private fun form(
@@ -160,6 +164,7 @@ class AccountMenus(
         title: String,
         fields: List<Field>,
         error: Component? = null,
+        cancelled: () -> Unit = { open(player) },
         submit: (Map<String, String>) -> Unit,
     ) {
         auth.platform.form(
@@ -167,7 +172,9 @@ class AccountMenus(
             auth.messages.get(title, player),
             fields,
             body = error,
-            submit = auth.messages.get("button.accept", player),
+            submit = auth.messages.get("button.save", player),
+            cancel = auth.messages.get("menu.cancel", player),
+            onCancel = cancelled,
             answered = submit,
         )
     }
@@ -194,11 +201,13 @@ class AccountMenus(
             editItem { auth.platform.name(it, auth.messages.get(key, viewer).decoration(TextDecoration.ITALIC, false)) }
         }
 
+    private fun plain(text: Component) = PlainTextComponentSerializer.plainText().serialize(text)
+
     private fun head(viewer: Player, user: User) = ItemStack(Material.PLAYER_HEAD).apply {
         editAs<SkullMeta> { meta ->
             auth.platform.name(meta, Component.text(user.name).decoration(TextDecoration.ITALIC, false))
             val values = mapOf(
-                "method" to user.method.name.lowercase(),
+                "method" to plain(auth.messages.get("option.auth.method.${user.method.name.lowercase()}", viewer)),
                 "premium" to if (user.premium) "✔" else "✘",
                 "ip" to (user.lastIp ?: "-"),
             )

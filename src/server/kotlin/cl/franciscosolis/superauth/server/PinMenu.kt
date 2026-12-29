@@ -52,12 +52,19 @@ class PinMenu(private val auth: ServerAuth) : Listener {
         val menu = auth.platform.menu(auth.messages.get(title, player), rows = 6)
         pads += menu.holder
 
+        var repeating = false
+
         fun status(error: Component? = null) {
+            // The pad only says things in a tooltip: what matters is also said in the chat.
+            error?.let { auth.platform.send(player, it) }
+            if (entry.confirming && !repeating) auth.messages.send(player, "pin.repeat")
+            repeating = entry.confirming
             val dots = "●".repeat(entry.typed) + "○".repeat(entry.length - entry.typed)
             val lore = listOfNotNull(auth.messages.get("pin.typed", player, mapOf("dots" to dots)), error)
             menu.set(STATUS, item(Material.BOOK, auth.messages.get(prompt(), player), lore))
         }
 
+        // ponytail: keys 0 and 1 show no number, a stack of one never does. Custom heads if it matters.
         DIGITS.forEachIndexed { digit, slot ->
             val key = item(Material.PAPER, Component.text(digit), amount = digit.coerceAtLeast(1))
             menu.set(slot, key) {

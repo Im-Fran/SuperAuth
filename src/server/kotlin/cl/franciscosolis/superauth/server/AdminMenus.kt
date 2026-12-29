@@ -41,12 +41,13 @@ class AdminMenus(
         menu.open(player)
     }
 
-    private fun openAttack(player: Player) {
-        if (!actions.has(player, AdminAction.ATTACK)) return
+    private fun openAttack(player: Player) = actions.attackMode(player) { current ->
         val menu = auth.platform.menu(auth.messages.get("panel.attack", player), 3)
         listOf("on" to Material.RED_DYE, "auto" to Material.YELLOW_DYE, "off" to Material.GRAY_DYE)
             .forEachIndexed { index, (mode, material) ->
-                menu.set(11 + index * 2, item(player, material, "panel.attack-$mode")) {
+                val name = auth.messages.get("panel.attack-$mode", player)
+                val active = current.name.equals(mode, ignoreCase = true)
+                menu.set(11 + index * 2, auth.menuItem(player, material, name, current = active)) {
                     menu.close(player)
                     actions.attack(player, mode)
                 }

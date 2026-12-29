@@ -28,7 +28,7 @@ class DialogPrompt(private val auth: ServerAuth) {
             title,
             fields,
             body = error,
-            submit = text("button.accept"),
+            submit = text(if (registered) "dialog.submit-login" else "dialog.submit-register"),
             cancel = text("button.disconnect"),
             timeout = auth.settings.maxTime.coerceAtLeast(1.seconds),
             closeable = false,

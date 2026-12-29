@@ -11,6 +11,7 @@ import cl.franciscosolis.superauth.api.LoginReason
 import com.google.common.io.ByteStreams
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -117,7 +118,7 @@ class AdminActions(
                 sender,
                 "admin.info",
                 "name" to user.name,
-                "method" to user.method.name.lowercase(),
+                "method" to word(sender, "option.auth.method.${user.method.name.lowercase()}"),
                 "premium" to (user.premiumUuid?.toString() ?: "✘"),
                 "ip" to (user.lastIp ?: "-"),
                 "online" to if (online == null) "✘" else "✔",
@@ -205,6 +206,10 @@ class AdminActions(
         }
     }
 
+    fun attackMode(sender: CommandSender, then: (AttackMode) -> Unit) {
+        if (allowed(sender, AdminAction.ATTACK)) auth.global(sender, { attackMode.get() }, then)
+    }
+
     /** Sets the mode named [mode], or only says which one it is. */
     fun attack(sender: CommandSender, mode: String?) {
         if (!allowed(sender, AdminAction.ATTACK)) return
@@ -220,7 +225,7 @@ class AdminActions(
                 flooded -> "admin.attack-auto-on"
                 else -> "admin.attack-auto-off"
             }
-            say(sender, key, "mode" to current.name.lowercase())
+            say(sender, key, "mode" to word(sender, "panel.attack-${current.name.lowercase()}"))
         }
     }
 
@@ -234,7 +239,7 @@ class AdminActions(
                     // The world first: nothing is saved if it cannot be had.
                     if (!auth.spawn.prepare(lobby)) return say(sender, "admin.lobby-failed")
                     auth.spawn.set(lobbySpawn(lobby))
-                    say(sender, "admin.lobby-set", "name" to lobby.id)
+                    say(sender, "admin.lobby-set", "name" to word(sender, "lobby.name-${lobby.id}"))
                 }
                 choice.equals("here", ignoreCase = true) -> {
                     val player = sender as? Player ?: return say(sender, "error.players-only")
@@ -254,6 +259,10 @@ class AdminActions(
             say(sender, "error.failed")
         }
     }
+
+    /** The text of [key] without its colors, to put inside another. */
+    private fun word(viewer: CommandSender, key: String): String =
+        PlainTextComponentSerializer.plainText().serialize(auth.messages.get(key, viewer))
 
     private fun kick(sender: CommandSender, name: String, key: String) {
         val reason = auth.messages.get(key, Bukkit.getPlayerExact(name) ?: sender)

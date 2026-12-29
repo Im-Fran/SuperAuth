@@ -2,14 +2,6 @@ package cl.franciscosolis.superauth.server
 
 import java.net.URI
 
-/** What the in-game editor shows, by category: every key of `config.yml` but `auth-spawn`. */
-val SETTING_CATEGORIES: Map<String, List<String>> = Settings.DEFAULTS.keys.filter { it != "auth-spawn" }.groupBy {
-    when (val section = it.substringBefore('.')) {
-        "captcha", "actions", "attack", "antivpn", "commands", "database" -> section
-        else -> "auth"
-    }
-}
-
 /** The settings with a fixed list of values. */
 val SETTING_CHOICES: Map<String, List<String>> = mapOf(
     "auth.method" to listOf("dialog", "gui", "commands"),
@@ -35,6 +27,23 @@ private val RANGES: Map<String, IntRange> = mapOf(
 private val ANY_COUNT = 1..1_000_000
 
 private val COMMAND = Regex("[a-z0-9_-]{1,32}")
+
+fun rangeOf(key: String): Pair<String, String> =
+    if (Settings.DEFAULTS[key] is Double) "0" to "1" else (RANGES[key] ?: ANY_COUNT).let { "${it.first}" to "${it.last}" }
+
+/**
+ * [value] of the number [key] moved by [delta], kept within what [key] takes, or `null` if it cannot
+ * move that way.
+ */
+fun stepSetting(key: String, value: kotlin.Number, delta: Double, current: (String) -> Any?): Any? {
+    val next = if (Settings.DEFAULTS[key] is Double) {
+        // Rounded: tenths added one by one drift.
+        (kotlin.math.round((value.toDouble() + delta) * 100) / 100).coerceIn(0.0, 1.0).toString()
+    } else {
+        (value.toLong() + delta.toLong()).coerceIn((RANGES[key] ?: ANY_COUNT).let { it.first.toLong()..it.last.toLong() }).toString()
+    }
+    return parseSetting(key, next, current)?.takeIf { (it as kotlin.Number).toDouble() != value.toDouble() }
+}
 
 private fun words(typed: String) = typed.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 

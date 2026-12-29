@@ -108,7 +108,7 @@ class CaptchaPrompt(private val auth: ServerAuth, private val pinMenu: PinMenu) 
             player,
             text("captcha.title"),
             listOf(Field("code", text("captcha.code"), CAPTCHA_LENGTH)),
-            submit = text("button.accept"),
+            submit = text("captcha.submit"),
             // Closing it, with the button or Escape, is how they look at the map again.
             cancel = text("captcha.look"),
             timeout = auth.settings.maxTime.coerceAtLeast(1.seconds),

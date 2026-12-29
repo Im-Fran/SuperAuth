@@ -12,12 +12,59 @@ class ConfigEditorTest {
 
     private fun parse(key: String, typed: String) = parseSetting(key, typed, values::get)
 
+    private val shown = CONFIG_SECTIONS.flatMap { section -> section.controls.flatMap { it.keys } }
+
     @Test
-    fun `reaches every setting from exactly one category`() {
-        val shown = SETTING_CATEGORIES.values.flatten()
+    fun `reaches every setting from exactly one section`() {
         assertEquals(shown.size, shown.toSet().size)
         // auth-spawn has its own menu.
         assertEquals(Settings.DEFAULTS.keys - "auth-spawn", shown.toSet())
+    }
+
+    @Test
+    fun `puts nothing on top of something else`() {
+        CONFIG_SECTIONS.forEach { section ->
+            val slots = section.controls.flatMap { control ->
+                when (control) {
+                    is Control.Toggle -> listOf(control.slot)
+                    is Control.Number -> listOf(control.slot)
+                    is Control.Input -> listOf(control.slot)
+                    is Control.Lines -> listOf(control.slot)
+                    is Control.Command -> listOf(control.slot)
+                    is Control.Choice -> listOf(control.label) + control.options.map { it.slot }
+                    is Control.Flags -> listOf(control.label) + control.options.map { it.slot }
+                }
+            } + (section.rows - 1) * 9
+            assertEquals(slots.size, slots.toSet().size, section.id)
+            assertTrue(slots.all { it in 0 until section.rows * 9 }, section.id)
+        }
+    }
+
+    @Test
+    fun `names and explains everything in both languages`() {
+        val controls = CONFIG_SECTIONS.flatMap { it.controls }
+        val keys = CONFIG_SECTIONS.flatMap { listOf("config.category-${it.id}", "config.about-${it.id}") } +
+            controls.flatMap { control ->
+                val name = if (control is Control.Command) "commands.${control.id}" else control.keys.single()
+                val options = when (control) {
+                    is Control.Choice -> control.options
+                    is Control.Flags -> control.options
+                    else -> emptyList()
+                }
+                listOf("setting-name.$name", "setting-help.$name") + options.map { optionKey(name, it.value) }
+            }
+        Messages.TEXTS.forEach { (language, texts) -> assertEquals(emptyList(), keys - texts.keys, "$language") }
+    }
+
+    @Test
+    fun `steps numbers without leaving what they take`() {
+        fun step(key: String, value: Number, delta: Double) = stepSetting(key, value, delta, values::get)
+        assertEquals(75, step("auth.max-seconds", 60, 15.0))
+        assertEquals(5, step("auth.max-seconds", 10, -15.0), "stops at the least")
+        assertNull(step("auth.max-seconds", 5, -15.0))
+        assertEquals(0.9, step("captcha.login-probability", 1.0, -0.1))
+        assertNull(step("captcha.login-probability", 1.0, 0.1))
+        assertNull(step("password.min-length", 64, 1.0), "more than max-length")
     }
 
     @Test
@@ -64,7 +111,7 @@ class ConfigEditorTest {
     @Test
     fun `lets who is not an operator change only what cannot weaken anything`() {
         val harmless = setOf("language", "titles.enabled", "tab.show-heads", "auth.reminder-seconds")
-        SETTING_CATEGORIES.values.flatten().filterNot { it.startsWith("actions.") }.forEach {
+        shown.filterNot { it.startsWith("actions.") }.forEach {
             assertEquals(it !in harmless, settingNeedsOperator(it, values[it], values[it]), it)
         }
     }
