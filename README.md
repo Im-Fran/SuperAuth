@@ -2,7 +2,7 @@
 
 Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
 
-**Estado: las 7 fases del diseño están implementadas.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. El AntiVPN rechaza Tor, proxies y VPN, el modo bajo ataque pone una fila y los scripts se editan en el juego. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md), [fase 5](docs/pruebas-fase-5.md), [fase 6](docs/pruebas-fase-6.md), [fase 7](docs/pruebas-fase-7.md), [ataque y scripts](docs/pruebas-ataque-y-scripts.md)).
+**Estado: las 7 fases del diseño están implementadas.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. El AntiVPN rechaza Tor, proxies y VPN, el modo bajo ataque pone una fila y los scripts se editan en el juego. Probado en un servidor Paper real con bots, no con un cliente de Minecraft.
 
 ## Métodos
 
@@ -267,5 +267,3 @@ Los textos están en `plugins/SuperAuth/lang/`.
 - **PIN:** son 10 000 combinaciones. Con los límites por defecto, quien cambie de IP puede probar 480 al día contra una cuenta. Usa `dialog` si eso es demasiado.
 - **Sesiones:** quien comparta la IP pública del dueño puede entrar en su cuenta durante `session.seconds`. Desactívalas con `session.enabled: false` si hay redes compartidas (colegios, cibercafés).
 - **Detrás de un proxy:** activa el reenvío de IP. Sin él todos parecen la misma IP. Los servidores no deben ser accesibles desde fuera, y en Velocity `log-command-executions` debe seguir en `false` para que las claves no queden en sus logs.
-
-Ver [el diseño](docs/superpowers/specs/2026-12-28-superauth-design.md) y [la revisión del SuperAuth anterior](docs/revision-superauth-antiguo.md).
