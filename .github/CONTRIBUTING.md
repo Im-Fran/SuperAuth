@@ -1,8 +1,8 @@
-# Contribuir a SuperAuth
+# Contributing to SuperAuth
 
-## Preparación
+## Setup
 
-Necesitas JDK 25. SimpleCoreAPI se descarga del repositorio de snapshots de Sonatype.
+You need JDK 25. SimpleCoreAPI is downloaded from the Sonatype snapshot repository.
 
 ```bash
 git clone git@github.com:Im-Fran/SuperAuth.git
@@ -10,21 +10,26 @@ cd SuperAuth
 ./gradlew build
 ```
 
-El jar queda en `build/libs/`. Para probarlo, cópialo junto a SimpleCoreAPI en `plugins/`.
+Two jars end up in `build/libs/`: `SuperAuth-<version>.jar` (Paper, Velocity and BungeeCord) and
+`SuperAuth-<version>-spigot.jar` (Spigot). To try one, copy it next to SimpleCoreAPI in `plugins/`.
 
-## Estructura
+## Layout
 
-| Carpeta (en `src/main/kotlin/cl/franciscosolis/superauth/`) | Contenido |
+| Folder | Contents |
 |---|---|
-| `auth/` | Cuentas, claves, sesiones, AntiVPN y modo bajo ataque, comunes a todas las plataformas |
-| `paper/` | El plugin del servidor |
-| `proxy/` | Lo que deciden igual Velocity y BungeeCord |
-| `velocity/`, `bungee/` | Cada proxy |
+| `src/main/kotlin/.../auth/` | Accounts, passwords, sessions, AntiVPN and under attack mode, common to every platform |
+| `src/main/kotlin/.../proxy/` | What Velocity and BungeeCord decide the same way |
+| `src/main/kotlin/.../velocity/`, `bungee/` | Each proxy |
+| `src/server/kotlin/` | The server plugin, shared by Paper and Spigot (Bukkit API only) |
+| `src/main/kotlin/.../paper/` | What only Paper can do |
+| `src/spigot/kotlin/` | What Spigot does differently |
 
-## Cambios
+## Changes
 
-- Crea una rama desde `dev`: `im-fran/<tipo>/<descripcion-kebab>` (o `<tipo>/<descripcion>` si no eres del equipo).
-- Commits firmados y con [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), en español. Se mergea sin squash, así que todos cuentan.
-- Cada corrección o función lleva una prueba que falle sin el cambio. `./gradlew build` debe pasar.
-- Abre el PR contra `dev`. No hay push directo.
-- Partes del plugin usan clases internas de Paper: si las tocas, pruébalo en un servidor real y dilo en el PR.
+- Everything is written in English: code, comments, commits, pull requests and issues.
+- Branch from `dev`: `im-fran/<type>/<kebab-description>` (or `<type>/<description>` if you are not on the team).
+- Signed commits following [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Merges are not squashed, so every commit counts.
+- Every fix or feature carries a test that fails without the change. `./gradlew build` must pass.
+- A new feature works on both Paper and Spigot, unless Spigot cannot do it.
+- Open the pull request against `dev`. There are no direct pushes.
+- Parts of the plugin use server internals: if you touch them, try them on a real server and say so in the pull request.

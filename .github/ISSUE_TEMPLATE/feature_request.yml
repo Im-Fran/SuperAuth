@@ -1,17 +1,17 @@
-name: ✨ Propuesta
-description: Una función o un cambio de comportamiento.
+name: ✨ Feature request
+description: A new feature or a change in behaviour.
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Qué falta
-      description: El problema que tienes, no la solución que imaginas.
+      label: What is missing
+      description: The problem you have, not the solution you imagine.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Qué te gustaría en su lugar
+      label: What you would like instead
     validations:
       required: true

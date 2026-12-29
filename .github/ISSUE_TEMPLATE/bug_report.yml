@@ -1,35 +1,35 @@
-name: 🐛 Reporte de fallo
-description: Algo de SuperAuth no se comporta como debería.
+name: 🐛 Bug report
+description: Something in SuperAuth does not behave as it should.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Si el fallo permite entrar o actuar como otra cuenta, no lo publiques aquí:
-        usa el [reporte privado](https://github.com/Im-Fran/SuperAuth/security/advisories/new).
+        If the bug lets someone join or act as another account, do not publish it here:
+        use the [private report](https://github.com/Im-Fran/SuperAuth/security/advisories/new).
   - type: textarea
     id: what-happened
     attributes:
-      label: Qué pasó
-      description: Qué viste y qué esperabas ver.
+      label: What happened
+      description: What you saw and what you expected to see.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Pasos para reproducirlo
+      label: Steps to reproduce
     validations:
       required: true
   - type: input
     id: versions
     attributes:
-      label: Versiones
-      description: SuperAuth, SimpleCoreAPI y Paper, Velocity o BungeeCord.
+      label: Versions
+      description: SuperAuth, SimpleCoreAPI and Paper, Spigot, Velocity or BungeeCord.
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Registro y configuración
-      description: Quita claves e IPs antes de pegarlos.
+      label: Log and configuration
+      description: Remove passwords and IPs before pasting them.
       render: text

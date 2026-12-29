@@ -1,24 +1,24 @@
-# Política de seguridad
+# Security policy
 
-## Versiones con soporte
+## Supported versions
 
-Solo la última versión. Las correcciones entran en `dev` y salen en la siguiente.
+Only the latest one. Fixes land in `dev` and ship in the next version.
 
-## Cómo reportar una vulnerabilidad
+## Reporting a vulnerability
 
-**No abras un issue público por un problema de seguridad.** Repórtalo en privado:
+**Do not open a public issue for a security problem.** Report it privately:
 [**Report a vulnerability**](https://github.com/Im-Fran/SuperAuth/security/advisories/new).
 
-Incluye qué consigue un atacante, los pasos para reproducirlo, la versión de SuperAuth y de Paper,
-Velocity o BungeeCord, y la configuración relevante (sin claves ni IPs reales).
+Include what an attacker gets, the steps to reproduce it, the version of SuperAuth and of Paper,
+Spigot, Velocity or BungeeCord, and the relevant configuration (without passwords or real IPs).
 
-Recibirás una respuesta en unos días. Da un margen razonable para corregirlo antes de publicarlo.
+You will get an answer within a few days. Give a reasonable time to fix it before publishing it.
 
-## Alcance
+## Scope
 
-Interesa especialmente todo lo que permita entrar o actuar como otra cuenta: saltarse la clave, el
-PIN, el captcha o la verificación premium, escalar permisos, o leer claves desde los registros o la
-base de datos.
+Anything that lets someone join or act as another account is especially relevant: skipping the
+password, PIN, captcha or premium verification, escalating permissions, or reading passwords from the
+logs or the database.
 
-Las limitaciones ya descritas en la sección [Seguridad del README](../README.md#seguridad) no son
-vulnerabilidades nuevas.
+The limitations already described in the [Security section of the README](../README.md#security) are
+not new vulnerabilities.

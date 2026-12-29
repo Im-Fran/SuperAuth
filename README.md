@@ -1,269 +1,386 @@
-# SuperAuth
+<div align="center">
 
-Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
+# 🔐 SuperAuth
 
-**Estado: las 7 fases del diseño están implementadas.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. El AntiVPN rechaza Tor, proxies y VPN, el modo bajo ataque pone una fila y los scripts se editan en el juego. Probado en un servidor Paper real con bots, no con un cliente de Minecraft.
+**Authentication for offline-mode Minecraft servers: Paper, Spigot, Velocity and BungeeCord.**
 
-## Métodos
+[![License](https://img.shields.io/github/license/Im-Fran/SuperAuth)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/Im-Fran/SuperAuth/ci.yml?label=CI)](https://github.com/Im-Fran/SuperAuth/actions/workflows/ci.yml)
 
-`auth.method` elige cómo se crean las cuentas nuevas. Cada cuenta sigue usando el método con el que se creó.
+**English** · [Español](README.es.md)
 
-| Valor | Qué ve el jugador |
+</div>
+
+---
+
+## 📖 Overview
+
+On a server in offline mode anyone can join with any name. SuperAuth makes players prove that the account is theirs before they can do anything: they solve a captcha and then register or log in through a native dialog, a PIN keypad or a command.
+
+It is written in Kotlin on top of [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI). On a proxy it adds premium mode, so that the owner of a Mojang account gets in without a password.
+
+**Status:** tried on real Paper 26.3 and Spigot 26.3 servers with bots, not with a Minecraft client. No release has been published yet.
+
+---
+
+## ✨ Features
+
+- **Three ways to log in:** a dialog that Escape does not close, a 4 digit PIN keypad, or chat commands
+- **Captcha** drawn on a map in the player's hand
+- **Premium mode:** no password for the owner of a Mojang account
+- **AntiVPN** that rejects Tor, proxies and VPNs
+- **Under attack mode** with a queue, playtime requirement and per IP range limits
+- **Auth worlds:** a separate place to log in, with the inventory set aside meanwhile
+- **Actions, scripts, titles, PlaceholderAPI and events** to hang your own logic from authentication
+- **In-game administration:** users, configuration, texts and scripts
+- **SQLite, MySQL or MariaDB**, with migration between them
+- English and Spanish
+
+---
+
+## 🧩 Paper and Spigot
+
+There is one jar per server type. Both share the same code, database and configuration.
+
+| | Paper | Spigot |
+|---|:---:|:---:|
+| Accounts, captcha, dialog, PIN, commands, sessions | ✅ | ✅ |
+| Menus, configuration and script editors | ✅ | ✅ |
+| Auth worlds, actions, scripts, events, PlaceholderAPI | ✅ | ✅ |
+| AntiVPN and under attack mode | ✅ | ✅ |
+| Premium mode behind a proxy | ✅ | ✅ |
+| Premium mode **without** a proxy | ✅ | ❌ Paper only |
+| [Faces in the player list](#-faces-in-the-player-list) | ✅ | ❌ Paper only |
+| Proxy forwarding | Velocity `modern` or BungeeCord | BungeeCord (legacy) only |
+
+Other differences on Spigot:
+
+- Any game mode change to a player who has not logged in is refused, because Spigot does not say who asked for it. Paper only refuses the game mode switcher.
+- Menus, dialogs, titles and kick messages take legacy text: colors and styles work, `<click>` and `<hover>` only work in chat messages.
+
+---
+
+## 📋 Requirements
+
+- **Java 25**
+- **Paper** or **Spigot** 26.3+
+- **SimpleCoreAPI** `0.3.0-SNAPSHOT` installed on the server
+- For premium mode behind a proxy: Velocity 4.4 or BungeeCord, and MySQL or MariaDB
+
+---
+
+## 🚀 Installation
+
+```bash
+git clone https://github.com/Im-Fran/SuperAuth.git
+cd SuperAuth
+./gradlew build
+```
+
+Two jars are built in `build/libs/`:
+
+| Jar | For |
 |---|---|
-| `dialog` (por defecto) | Un diálogo nativo que no se cierra con Escape |
-| `gui` | Un teclado de inventario para un PIN de 4 dígitos |
-| `commands` | Un recordatorio en el chat |
+| `SuperAuth-<version>.jar` | Paper, Velocity and BungeeCord |
+| `SuperAuth-<version>-spigot.jar` | Spigot |
 
-`/register` sigue funcionando para quien no tenga un diálogo delante, y crea una cuenta de tipo `commands`.
+Copy the right one and SimpleCoreAPI to `plugins/`, then start the server.
 
-## Captcha
+> If SimpleCoreAPI is missing, SuperAuth does not load and **the server is left without authentication**. Check the startup log. If SuperAuth loads but cannot start, it shuts the server down.
 
-Antes de la clave, el jugador recibe en la mano un mapa con un código de 5 caracteres (solo cifras con `gui`). Con un clic abre el diálogo o el teclado para escribirlo, y puede cerrarlo para volver a mirar; `/captcha <código>` sirve siempre. Se pide al registrarse y en cada inicio de sesión (`captcha.login-probability`); una sesión reanudada no. Al tercer error se expulsa. El objeto que tenía en la mano vuelve después.
+---
 
-## Modo premium sin proxy
+## 🎮 Usage
 
-En un Paper `online-mode=false` sin proxy, con `premium.autologin: true` (solo un operador puede activarlo), `/premium` funciona así:
+### Login methods
 
-1. El jugador escribe `/premium confirm` y vuelve a entrar antes de 5 minutos.
-2. El servidor le pide cifrado y pregunta a Mojang si es el dueño de ese nombre, como haría en modo online. Si no, lo desconecta; la petición se gasta y al volver a entrar usa su clave.
-3. Desde entonces entra sin clave, con su skin. **Conserva su UUID offline**, así que no pierde inventario ni permisos. `/cracked confirm` lo desactiva.
+`auth.method` chooses how new accounts are created. Each account keeps the method it was created with.
 
-- Si Mojang no responde, las cuentas premium no pueden entrar mientras dure.
-- Usa clases internas de Paper: probado con 26.3. Si una versión nueva las cambia, lo avisa en el log al arrancar y las cuentas premium vuelven a usar su clave.
-- No sirve para Bedrock (Geyser).
-- La idea viene de [FastLogin](https://github.com/TuxCoding/FastLogin) (MIT); no usa su código ni lo necesita, y no conviene instalar ambos.
+| Value | What the player sees |
+|---|---|
+| `dialog` (default) | A native dialog that Escape does not close |
+| `gui` | An inventory keypad for a 4 digit PIN |
+| `commands` | A reminder in chat |
 
-## Modo premium (con proxy)
+`/register` still works for whoever has no dialog in front of them, and creates a `commands` account.
 
-El dueño de una cuenta de Mojang puede entrar sin clave:
+### Commands
 
-1. Identificado, escribe `/premium` y `/premium confirm`. El proxy lo expulsa.
-2. Vuelve a entrar antes de 5 minutos desde la misma IP. El proxy le exige la verificación de Mojang; si la supera, la cuenta queda premium, y si no, todo sigue igual.
-3. Desde entonces no necesita clave. `/cracked` y `/cracked confirm` lo devuelven a ella.
-
-Cambiar de modo **cambia la UUID**: el inventario y los datos no siguen al jugador. La cuenta premium queda ligada a la cuenta de Mojang que la verificó, no solo al nombre.
-
-Para montarlo:
-
-- Instala SuperAuth y SimpleCoreAPI en el proxy (Velocity o BungeeCord) y en el servidor de autenticación, todos con la **misma base MySQL o MariaDB** (`database.type: mysql`).
-- Activa el reenvío de IP (en Velocity, `modern`) y cierra el acceso directo a los servidores.
-- En el servidor de autenticación, `premium.autologin: true`. Viene desactivado: si alguien puede llegar al servidor sin pasar por un BungeeCord, puede hacerse pasar por un jugador premium.
-- En el proxy, `auth-server` con el nombre de ese servidor. **Es obligatorio: sin él, el proxy no arranca.**
-
-Hasta identificarse, el jugador solo puede estar en `auth-server`. Basta con SuperAuth en el servidor de autenticación; si lo instalas en otros, pedirán la clave salvo sesión abierta (a los operadores, siempre).
-
-Configuración del proxy (`config.yml`):
-
-| Clave | Por defecto | |
+| Command | Aliases | What it does |
 |---|---|---|
-| `database.*` | `mysql` | La misma base que los servidores |
-| `language` | `es` | |
-| `auth-server` | vacío | Obligatorio: el servidor donde se identifican |
-| `database.ssl-mode` | vacío | Ver [Base de datos remota](#base-de-datos-remota) |
-| `premium.require-permission` | `false` | Con `true` hacen falta `superauth.premium` / `superauth.cracked` |
-| `antivpn.*` | activado | Ver [AntiVPN](#antivpn) |
-| `attack.*` | | Ver [Modo bajo ataque](#modo-bajo-ataque) |
+| `/register <password> <password>` | `/reg`, `/r` | Creates the account |
+| `/login <password>` | `/l` | Logs in |
+| `/changepassword <current> <new>` | | Changes the password or PIN and closes the sessions |
+| `/pin` | `/auth` | Opens the PIN keypad |
+| `/captcha [code]` | | Answers the captcha; without a code it opens the dialog or keypad |
 
-## Mi cuenta y administración
+If another plugin already uses one of those names, before logging in only the `/superauth:<name>` form works.
 
-`/superauth` (o `/sauth`) abre **Mi cuenta**: cambiar la clave y, con el modo premium configurado, activarlo o desactivarlo. Quien tenga `superauth.admin.info` ve además el panel de usuarios, con búsqueda.
+### Captcha
 
-| Comando | Permiso `superauth.admin.` | Qué hace |
+Before the password, the player gets a map in their hand with a 5 character code (digits only with `gui`). Clicking opens the dialog or keypad to type it, which they can close to look again; `/captcha <code>` always works. It is asked when registering and on every login (`captcha.login-probability`), but not on a resumed session. The third mistake kicks. The item they had in their hand comes back afterwards.
+
+---
+
+## 💎 Premium mode
+
+### Behind a proxy (Paper and Spigot)
+
+The owner of a Mojang account can join without a password:
+
+1. Logged in, they type `/premium` and `/premium confirm`. The proxy kicks them.
+2. They join again within 5 minutes from the same IP. The proxy demands Mojang's verification; if they pass it, the account becomes premium, and if not, nothing changes.
+3. From then on no password is needed. `/cracked` and `/cracked confirm` bring it back.
+
+Switching mode **changes the UUID**: inventory and data do not follow the player. The premium account stays bound to the Mojang account that verified it, not just to the name.
+
+To set it up:
+
+- Install SuperAuth and SimpleCoreAPI on the proxy (Velocity or BungeeCord) and on the authentication server, all with the **same MySQL or MariaDB database** (`database.type: mysql`).
+- Turn on IP forwarding and close direct access to the servers. Paper takes Velocity's `modern`; Spigot only takes BungeeCord style forwarding (`player-info-forwarding-mode = "legacy"` on Velocity, `settings.bungeecord: true` in `spigot.yml`).
+- On the authentication server, `premium.autologin: true`. It is off by default: if anyone can reach the server without going through a BungeeCord style proxy, they can impersonate a premium player.
+- On the proxy, `auth-server` with the name of that server. **It is mandatory: without it the proxy does not start.**
+
+Until they log in, the player can only be on `auth-server`. SuperAuth on the authentication server is enough; if you install it on others, they ask for the password unless a session is open (operators, always).
+
+Proxy configuration (`config.yml`):
+
+| Key | Default | |
 |---|---|---|
-| `/superauth info <nombre>` | `info` | Método, premium, última IP y si está conectado |
-| `/superauth unregister <nombre>` | `unregister` | Elimina la cuenta y expulsa |
-| `/superauth setpassword <nombre> <clave>` | `setpassword` | Cambia la clave sin pedir la actual y expulsa a quien la esté usando |
-| `/superauth forcelogin <nombre>` | `forcelogin` | Deja entrar sin clave ni captcha |
-| `/superauth premium <nombre>` | `premium` | Pide modo premium: Mojang verifica su siguiente conexión (5 min, desde su última IP) |
-| `/superauth cracked <nombre>` | `cracked` | Quita el modo premium |
-| `/superauth attack [on\|off\|auto]` | `attack` | [Modo bajo ataque](#modo-bajo-ataque) |
-| `/superauth scripts` | `scripts` | Editor de [scripts](#scripts) |
-| `/superauth lobby [isla\|santuario\|cristal\|here\|off\|rebuild]` | `lobby` | [Mundos de autenticación](#mundos-de-autenticación) |
-| `/superauth config` | `config` | [Editor de configuración](#configurar-desde-el-juego) |
-| `/superauth reload` | `reload` | Relee configuración y textos sin desconectar a nadie |
-| `/superauth migrate <sqlite\|mysql>` | `migrate` | Copia las cuentas a la otra base, sin pisar las que existan |
+| `database.*` | `mysql` | The same database as the servers |
+| `language` | `en` | |
+| `auth-server` | empty | Mandatory: the server where they log in |
+| `database.ssl-mode` | empty | See [Remote database](#remote-database) |
+| `premium.require-permission` | `false` | With `true`, `superauth.premium` / `superauth.cracked` are needed |
+| `antivpn.*` | on | See [AntiVPN](#-antivpn) |
+| `attack.*` | | See [Under attack mode](#-under-attack-mode) |
 
-Los operadores tienen todos (`superauth.admin.*`). Sobre la cuenta de un operador o de alguien con permisos de administración solo pueden actuar un operador o la consola. La cuenta recuerda que alguien fue del equipo, en cualquier servidor que comparta la base: un permiso recién dado protege cuando la persona entra una vez, y quitarlo no borra la marca (solo un operador o la consola pueden actuar sobre ella).
+### Without a proxy (Paper only)
 
-Con un proxy, las expulsiones de `unregister`, `setpassword`, `premium` y `cracked` alcanzan a quien está en otro servidor, siempre que haya alguien conectado en el servidor donde se escribe el comando.
+On a Paper server with `online-mode=false` and no proxy, with `premium.autologin: true` (only an operator can turn it on), `/premium` works like this:
 
-`reload` no cambia de base de datos: para eso hay que reiniciar. Para migrar, escribe los datos de la otra base en `database.*`, ejecuta `reload` y `migrate`, cambia `database.type` y reinicia.
+1. The player types `/premium confirm` and joins again within 5 minutes.
+2. The server asks them for encryption and asks Mojang whether they own that name, as it would in online mode. If not, it disconnects them; the request is used up and on the next join they use their password.
+3. From then on they get in without a password, with their skin. **They keep their offline UUID**, so no inventory or permissions are lost. `/cracked confirm` turns it off.
 
-### Configurar desde el juego
+- If Mojang does not answer, premium accounts cannot join meanwhile.
+- It uses internal classes of Paper: tried with 26.3. If a new version changes them, it says so in the log on startup and premium accounts use their password again.
+- It does not work for Bedrock (Geyser).
+- The idea comes from [FastLogin](https://github.com/TuxCoding/FastLogin) (MIT); SuperAuth does not use its code or need it, and you should not install both.
 
-En `/superauth`, el botón **Administración** abre un menú con los usuarios, la configuración, los textos, los scripts, el modo bajo ataque y la recarga; cada entrada pide su permiso.
+---
 
-- **Configuración** (`superauth.admin.config`): todas las claves de `config.yml` por categoría, más el lugar de inicio de sesión. Cada cambio se guarda y se aplica al momento; `database.*` se aplica al reiniciar.
-- **Textos** (mismo permiso): los de `lang/es.yml` y `lang/en.yml`.
-- Sin ser operador, el permiso solo alcanza para `language`, `titles.enabled`, `tab.show-heads`, `auth.reminder-seconds`, los textos y las acciones que no ejecutan comandos. Todo lo demás pide OP.
-- Con un proxy, desde aquí solo se edita la configuración de este servidor, no la del proxy.
+## 🛡 Administration
 
-## Acciones, títulos, placeholders y eventos
+`/superauth` (or `/sauth`) opens **My account**: change the password and, with premium mode set up, turn it on or off. Whoever has `superauth.admin.info` also sees the user panel, with search.
 
-En `config.yml`, cada lista se ejecuta en orden:
+| Command | Permission `superauth.admin.` | What it does |
+|---|---|---|
+| `/superauth info <name>` | `info` | Method, premium, last IP and whether they are online |
+| `/superauth unregister <name>` | `unregister` | Deletes the account and kicks |
+| `/superauth setpassword <name> <password>` | `setpassword` | Changes the password without the current one and kicks whoever is using it |
+| `/superauth forcelogin <name>` | `forcelogin` | Lets them in without password or captcha |
+| `/superauth premium <name>` | `premium` | Asks for premium mode: Mojang verifies their next connection (5 min, from their last IP) |
+| `/superauth cracked <name>` | `cracked` | Removes premium mode |
+| `/superauth attack [on\|off\|auto]` | `attack` | [Under attack mode](#-under-attack-mode) |
+| `/superauth scripts` | `scripts` | [Script](#scripts) editor |
+| `/superauth lobby [island\|sanctuary\|crystal\|here\|off\|rebuild]` | `lobby` | [Auth worlds](#-auth-worlds) |
+| `/superauth config` | `config` | [Configuration editor](#configuring-from-the-game) |
+| `/superauth reload` | `reload` | Reads configuration and texts again without disconnecting anyone |
+| `/superauth migrate <sqlite\|mysql>` | `migrate` | Copies the accounts to the other database, without overwriting existing ones |
+
+Operators have them all (`superauth.admin.*`). Only an operator or the console can act on the account of an operator or of someone with administration permissions. The account remembers that someone was staff, on any server sharing the database: a newly given permission protects once the person joins, and removing it does not clear the mark (only an operator or the console can act on it).
+
+With a proxy, the kicks of `unregister`, `setpassword`, `premium` and `cracked` reach whoever is on another server, as long as someone is connected to the server where the command is typed.
+
+`reload` does not change the database: that takes a restart. To migrate, write the details of the other database in `database.*`, run `reload` and `migrate`, change `database.type` and restart.
+
+### Configuring from the game
+
+In `/superauth`, the **Administration** button opens a menu with users, configuration, texts, scripts, under attack mode and reload; each entry asks for its permission.
+
+- **Configuration** (`superauth.admin.config`): every key of `config.yml` by category, plus the place to log in. Each change is saved and applied right away; `database.*` applies on restart.
+- **Texts** (same permission): those of `lang/es.yml` and `lang/en.yml`.
+- Without being an operator, the permission only covers `language`, `titles.enabled`, `tab.show-heads`, `auth.reminder-seconds`, the texts and actions that do not run commands. Everything else needs OP.
+- With a proxy, only the configuration of this server is edited from here, not the proxy's.
+
+---
+
+## ⚙️ Configuration
+
+`plugins/SuperAuth/config.yml`:
+
+| Key | Default | |
+|---|---|---|
+| `language` | `en` | Language when the player's is unknown (`en`, `es`) |
+| `database.type` | `sqlite` | `mysql` to share accounts between servers |
+| `auth.method` | `dialog` | `dialog`, `gui` or `commands` |
+| `premium.autologin` | `false` | No password for verified premium accounts |
+| `tab.show-heads` | `true` | [Paper only](#-faces-in-the-player-list) |
+| `titles.enabled` | `true` | Title on login |
+| `antivpn.*` | on | Without a proxy only; see [AntiVPN](#-antivpn) |
+| `attack.*` | | Without a proxy only; see [Under attack mode](#-under-attack-mode) |
+| `captcha.enabled` / `login-probability` / `attempts` | `true` / `1.0` / `3` | The probability only applies to logins, from `0` to `1` |
+| `password.min-length` / `max-length` | `8` / `64` | |
+| `attempts.max-per-ip` / `lock-minutes` | `5` / `15` | Per account and IP |
+| `attempts.max-per-account` / `account-lock-minutes` | `20` / `60` | Does not affect the owner's last IP |
+| `session.enabled` / `seconds` | `true` / `300` | Join again from the same IP without a password |
+| `auth.max-seconds` / `reminder-seconds` | `60` / `3` | |
+| `ip.block-changes` | `false` | Reject an IP other than the last one |
+| `commands.<captcha\|register\|login\|changepassword\|pin\|superauth>.name` / `.aliases` | | |
+| `blocked-actions` | all | `movement`, `chat`, `interact`, `block-break`, `block-place`, `damage`, `item-drop`, `item-pickup`, `inventory` |
+
+Texts are in `plugins/SuperAuth/lang/`, in [MiniMessage](https://docs.papermc.io/adventure/minimessage/format/) on both Paper and Spigot.
+
+### Remote database
+
+If MySQL or MariaDB is on another machine (or another container), TLS with a verifiable certificate is required by default. To change it, `database.ssl-mode`: `disable` (no TLS), `trust` (TLS without verifying the certificate), `verify-ca` or `verify-full`.
+
+---
+
+## 🧱 Extending
+
+### Actions, titles, placeholders and events
+
+In `config.yml`, each list runs in order:
 
 ```yaml
 actions:
-  before-register:        # al pedirle que se registre
+  before-register:        # when asked to register
     - "teleport world 0 64 0"
-    - "msg <green>Hola {player}"
+    - "msg <green>Hello {player}"
   before-login: []
-  after-register:         # al entrar recién registrado
+  after-register:         # on getting in just registered
     - "console give {player} bread 8"
-  after-login:            # al entrar con cuenta (clave, sesión, premium o forcelogin)
+  after-login:            # on getting in with an account (password, session, premium or forcelogin)
     - "wait 1"
     - "lastlocation"
 ```
 
-| Acción | Qué hace |
+| Action | What it does |
 |---|---|
-| `msg <texto>` | Mensaje en formato MiniMessage |
-| `cmd <comando>` / `console <comando>` | Lo ejecuta el jugador / la consola |
-| `teleport <mundo> <x> <y> <z> [yaw pitch]` | Teletransporta |
-| `lastlocation` | Vuelve a donde estaba antes del primer `teleport` sin identificarse |
-| `server <nombre>` | Lo envía a otro servidor del proxy |
-| `wait <segundos>` | Espera antes de la siguiente |
-| `resourcepack <url> [sha1]` | Ofrece un resource pack |
+| `msg <text>` | Message in MiniMessage format |
+| `cmd <command>` / `console <command>` | Run by the player / the console |
+| `teleport <world> <x> <y> <z> [yaw pitch]` | Teleports |
+| `lastlocation` | Goes back to where they were before the first `teleport` while not logged in |
+| `server <name>` | Sends them to another server of the proxy |
+| `wait <seconds>` | Waits before the next one |
+| `resourcepack <url> [sha1]` | Offers a resource pack |
 
-Variables: `{player}`, `{world}`, `{x}`, `{y}`, `{z}`, `{yaw}`, `{pitch}` y los placeholders de PlaceholderAPI. En `console`, si un valor no es una sola palabra (letras, números, `_ . : -`), la acción no se ejecuta.
+Variables: `{player}`, `{world}`, `{x}`, `{y}`, `{z}`, `{yaw}`, `{pitch}` and PlaceholderAPI placeholders. In `console`, if a value is not a single word (letters, numbers, `_ . : -`), the action does not run.
 
-**Títulos:** al entrar se muestra un título (`titles.enabled`, textos `title.*` en `lang/`).
+**Titles:** a title is shown on getting in (`titles.enabled`, `title.*` texts in `lang/`).
 
 **PlaceholderAPI:** `%superauth_authenticated%`, `%superauth_registered%`, `%superauth_method%`, `%superauth_premium%`.
 
-**Eventos** (`cl.franciscosolis.superauth.paper.api`): `BeforeRegisterEvent`, `BeforeLoginEvent` y `BeforeCaptchaEvent`, cancelables (los dos primeros rechazan el intento; el último omite el captcha); `AfterRegisterEvent`, `AfterLoginEvent` (con `reason`) y `AfterCaptchaEvent`. Un plugin Paper que los use debe declarar `SuperAuth` como dependencia con `join-classpath: true`.
+**Events** (`cl.franciscosolis.superauth.api`, the same on Paper and Spigot): `BeforeRegisterEvent`, `BeforeLoginEvent` and `BeforeCaptchaEvent`, cancellable (the first two reject the attempt; the last one skips the captcha); `AfterRegisterEvent`, `AfterLoginEvent` (with `reason`) and `AfterCaptchaEvent`. A Paper plugin using them declares `SuperAuth` as a dependency with `join-classpath: true`; a Spigot one uses `depend: [SuperAuth]`.
 
-## Mundos de autenticación
+### Scripts
 
-Un lugar aparte donde los jugadores se identifican, sin inventario ni efectos; al identificarse recuperan todo (inventario, efectos, modo de juego) y vuelven a donde estaban. Se elige en el juego con `/superauth lobby` (sin argumento, menú; también hay un botón en `/superauth`):
-
-| Opción | Lugar |
-|---|---|
-| `isla` | Isla flotante con un árbol y un estanque |
-| `santuario` | Sala de piedra cerrada |
-| `cristal` | Plataforma de vidrio de noche |
-| `here` | El punto donde estás parado |
-| `off` | Cada uno donde esté (por defecto) |
-
-- Los lobbies se generan por código en los mundos `superauth_<nombre>`. Se construyen si faltan los bloques de la entrada; un mundo que no carga se aparta (`.broken-…`) y se crea de nuevo. `rebuild` reconstruye el que está en uso sin borrar lo que hayas añadido.
-- Solo quien tiene el permiso `superauth.admin.lobby` y ya se identificó puede construir en ellos.
-- Lo apartado se guarda en los datos del propio jugador: sobrevive a una caída del servidor. **Antes de quitar el plugin**, apaga o reinicia el servidor con normalidad para que se devuelva.
-- Quien entra por sesión o en modo premium no se mueve. Se guarda en `auth-spawn` de `config.yml`.
-
-## Cabezas en el tab
-
-En un servidor `online-mode=false` el cliente no dibuja las caras junto a los nombres. Con `tab.show-heads: true` (por defecto), **quien entra como premium** ve el tab como en un servidor premium, desde su siguiente entrada: las cuentas premium con su skin y las demás con la cara por defecto. Quien entra sin premium lo ve como siempre. Al volver con `/cracked` se pierde también la skin. Solo cambia eso: el cliente además aplica su lista de bloqueados, como en un servidor premium.
-
-## AntiVPN
-
-Antes de dejar entrar a alguien, SuperAuth pregunta a [relaysniff](https://github.com/Im-Fran/relaysniff) por su IP y expulsa a quien llegue por Tor, un proxy o una VPN. **Las IP de los jugadores se envían a ese servicio**; las locales y privadas no.
-
-| Clave | Por defecto | |
-|---|---|---|
-| `antivpn.enabled` | `true` | |
-| `antivpn.url` | `https://relaysniff-dev.franciscosolis.cl` | Es el ambiente de desarrollo: cambia a `https://relaysniff.franciscosolis.cl` cuando esté desplegado |
-| `antivpn.block` | `tor`, `proxy`, `vpn` | También existe `hosting` |
-
-Con un proxy, la consulta la hace **el proxy**: instala SuperAuth en él y configura estas claves allí. El servidor detrás no consulta y lo avisa al arrancar.
-
-Las respuestas se guardan 1 hora. Si el servicio no responde en 2 segundos o responde otra cosa, se aplica la última respuesta que hubiera sobre esa IP y, si no hay ninguna, **se deja entrar**; queda un aviso en el log (uno cada 5 minutos). El servicio admite 30 consultas cada 10 segundos y 120 por minuto: durante una avalancha de IP distintas, las que excedan entran sin comprobar.
-
-## Modo bajo ataque
-
-`/superauth attack on|off|auto` (permiso `superauth.admin.attack`; sin argumento dice el modo). En `auto`, el inicial, se enciende solo cuando llegan muchas conexiones y se apaga cuando paran. Repetir nombre e IP cuenta como una sola conexión por minuto. Al encenderse solo avisa en el log, y el comando sin argumento dice si está activo. Mientras está activo:
-
-- **Solo entran cuentas con tiempo de juego.** Los desconocidos y las cuentas recientes se rechazan.
-- **Cada rango de IP** (/24, o /64 en IPv6) tiene un máximo de jugadores dentro y de entradas por minuto.
-- **Quien no cabe recibe un número en la fila** y conserva el turno si vuelve a entrar a tiempo.
-
-| Clave | Por defecto | |
-|---|---|---|
-| `attack.auto.connections-per-minute` | `60` | Con las que `auto` lo enciende |
-| `attack.auto.minutes` | `10` | Sigue encendido ese tiempo tras la última avalancha |
-| `attack.min-playtime-minutes` | `30` | |
-| `attack.range.max-online` / `max-per-minute` | `3` / `5` | Por rango |
-| `attack.queue-seconds` | `60` | Tiempo para volver sin perder el turno |
-
-Como el AntiVPN, **lo aplica el proxy si lo hay**: pon estas claves en su `config.yml`. El comando se escribe en un servidor y el proxy lo lee de la base compartida. El estado de `auto` y la fila viven en memoria: un reinicio o `reload` los borra. El tiempo de juego es el que cuenta el servidor, guardado en la base al entrar y salir; con un proxy se le suma lo que cada jugador pasa conectado ya identificado. Las cuentas se reconocen por el nombre: quien use el de un veterano sigue necesitando su clave.
-
-## Scripts
-
-Acciones que se ejecutan según la fase, editables en el juego con `/superauth scripts` (permiso `superauth.admin.scripts`) o como archivos en `plugins/SuperAuth/scripts/` seguidos de `/superauth reload`.
+Actions that run depending on the phase, editable in game with `/superauth scripts` (permission `superauth.admin.scripts`) or as files in `plugins/SuperAuth/scripts/` followed by `/superauth reload`.
 
 ```yaml
 enabled: true
-phase: during        # before: al llegar · during: mientras se identifica · after: ya dentro
-when: any            # any, register o login
-permission: ''       # solo para quien lo tenga
-every: 10            # segundos para repetir mientras dure la fase; 0 es una vez
+phase: during        # before: on arrival · during: while logging in · after: once in
+when: any            # any, register or login
+permission: ''       # only for who has it
+every: 10            # seconds to repeat while the phase lasts; 0 is once
 actions:
-  - "msg <yellow>Identifícate para jugar"
+  - "msg <yellow>Log in to play"
 ```
 
-Las acciones son las de `actions.*` (abajo), que siguen funcionando y se ejecutan antes. Para mensajes clicables, usa etiquetas de MiniMessage: `msg <click:run_command:'/spawn'>Ir al spawn</click>`. Antes de identificarse, `server` solo sirve para ir al servidor de autenticación y los botones solo para comandos de autenticación.
+The actions are those of `actions.*` (above), which keep working and run first. For clickable messages use MiniMessage tags: `msg <click:run_command:'/spawn'>Go to spawn</click>`. Before logging in, `server` only works for going to the authentication server, and buttons only for authentication commands.
 
-**Solo un operador (o quien edite los archivos) puede crear, cambiar, probar o borrar un script con `cmd`, `console` o `<click`**: si no, el permiso de editar scripts valdría tanto como la consola.
+**Only an operator (or whoever edits the files) can create, change, try or delete a script with `cmd`, `console` or `<click`**: otherwise the permission to edit scripts would be worth as much as the console.
 
-## Base de datos remota
+---
 
-Si MySQL o MariaDB está en otra máquina (u otro contenedor), se exige por defecto TLS con un certificado verificable. Para cambiarlo, `database.ssl-mode`: `disable` (sin TLS), `trust` (TLS sin verificar el certificado), `verify-ca` o `verify-full`.
+## 🌍 Auth worlds
 
-## Requisitos
+A separate place where players log in, with no inventory or effects; once logged in they get everything back (inventory, effects, game mode) and return to where they were. Chosen in game with `/superauth lobby` (no argument opens a menu; there is also a button in `/superauth`):
 
-- Java 25
-- Paper 26.3+
-- Para el modo premium: Velocity 4.4 o BungeeCord, y MySQL o MariaDB
-- SimpleCoreAPI `0.3.0-SNAPSHOT` en el servidor
+| Option | Place |
+|---|---|
+| `island` | Floating island with a tree and a pond |
+| `sanctuary` | Closed stone hall |
+| `crystal` | Glass platform at night |
+| `here` | The point where you are standing |
+| `off` | Each one wherever they are (default) |
 
-## Instalación
+- The lobbies are generated by code in the `superauth_<name>` worlds. They are built if the blocks of the entrance are missing; a world that does not load is set aside (`.broken-…`) and created again. `rebuild` rebuilds the one in use without deleting what you added.
+- Only who has `superauth.admin.lobby` and is logged in can build in them.
+- What is set aside is stored in the player's own data: it survives a server crash. **Before removing the plugin**, stop or restart the server normally so that it is given back. The same applies before moving a server from Paper to Spigot or back: each stores items in its own format.
+- Who gets in by session or in premium mode is not moved. It is saved in `auth-spawn` of `config.yml`.
 
-```bash
-./gradlew build
-```
+---
 
-Copia `build/libs/SuperAuth-*.jar` y SimpleCoreAPI a `plugins/`.
+## 👤 Faces in the player list
 
-> Si SimpleCoreAPI falta, SuperAuth no carga y **el servidor queda sin autenticación**. Comprueba el arranque. Si SuperAuth carga pero no puede iniciar, apaga el servidor.
+**Paper only.** On an `online-mode=false` server the client does not draw faces next to names. With `tab.show-heads: true` (default), **whoever joins as premium** sees the list as on a premium server, from their next join: premium accounts with their skin and the others with the default face. Whoever joins without premium sees it as usual. Going back with `/cracked` also loses the skin. Only that changes: the client also applies its block list, as on a premium server.
 
-## Comandos
+---
 
-| Comando | Alias | Qué hace |
+## 🚧 AntiVPN
+
+Before letting someone in, SuperAuth asks [relaysniff](https://github.com/Im-Fran/relaysniff) about their IP and kicks whoever arrives through Tor, a proxy or a VPN. **Player IPs are sent to that service**; local and private ones are not.
+
+| Key | Default | |
 |---|---|---|
-| `/register <clave> <clave>` | `/reg`, `/r` | Crea la cuenta |
-| `/login <clave>` | `/l` | Identifica |
-| `/changepassword <actual> <nueva>` | | Cambia la clave o el PIN y cierra las sesiones |
-| `/pin` | `/auth` | Abre el teclado del PIN |
-| `/captcha [código]` | | Responde el captcha; sin código abre el diálogo o el teclado |
+| `antivpn.enabled` | `true` | |
+| `antivpn.url` | `https://relaysniff-dev.franciscosolis.cl` | This is the development environment: change to `https://relaysniff.franciscosolis.cl` once it is deployed |
+| `antivpn.block` | `tor`, `proxy`, `vpn` | `hosting` also exists |
 
-Si otro plugin ya usa uno de esos nombres, sin identificarse solo funciona la forma `/superauth:<nombre>`.
+With a proxy, **the proxy** makes the query: install SuperAuth on it and set these keys there. The server behind does not query and says so on startup.
 
-## `plugins/SuperAuth/config.yml`
+Answers are kept for 1 hour. If the service does not answer in 2 seconds or answers something else, the last answer about that IP applies and, if there is none, **they are let in**; a warning stays in the log (one every 5 minutes). The service takes 30 queries every 10 seconds and 120 per minute: during a flood of different IPs, the excess gets in unchecked.
 
-| Clave | Por defecto | |
+---
+
+## 🚨 Under attack mode
+
+`/superauth attack on|off|auto` (permission `superauth.admin.attack`; with no argument it says the mode). In `auto`, the initial one, it turns on by itself when many connections arrive and off when they stop. Repeating name and IP counts as one connection per minute. When it turns on it only says so in the log, and the command without argument says whether it is active. While active:
+
+- **Only accounts with playtime get in.** Strangers and recent accounts are rejected.
+- **Each IP range** (/24, or /64 on IPv6) has a maximum of players inside and of joins per minute.
+- **Who does not fit gets a number in the queue** and keeps their turn if they join again in time.
+
+| Key | Default | |
 |---|---|---|
-| `language` | `es` | Idioma cuando no se conoce el del jugador (`es`, `en`) |
-| `database.type` | `sqlite` | `mysql` para compartir cuentas entre servidores |
-| `auth.method` | `dialog` | `dialog`, `gui` o `commands` |
-| `premium.autologin` | `false` | Sin clave para las cuentas premium verificadas por el proxy |
-| `antivpn.*` | activado | Solo sin proxy; ver [AntiVPN](#antivpn) |
-| `attack.*` | | Solo sin proxy; ver [Modo bajo ataque](#modo-bajo-ataque) |
-| `captcha.enabled` / `login-probability` / `attempts` | `true` / `1.0` / `3` | La probabilidad solo vale al iniciar sesión, de `0` a `1` |
-| `password.min-length` / `max-length` | `8` / `64` | |
-| `attempts.max-per-ip` / `lock-minutes` | `5` / `15` | Por cuenta e IP |
-| `attempts.max-per-account` / `account-lock-minutes` | `20` / `60` | No afecta a la última IP del dueño |
-| `session.enabled` / `seconds` | `true` / `300` | Volver a entrar desde la misma IP sin clave |
-| `auth.max-seconds` / `reminder-seconds` | `60` / `3` | |
-| `ip.block-changes` | `false` | Rechazar una IP distinta a la última |
-| `commands.<captcha\|register\|login\|changepassword\|pin\|superauth>.name` / `.aliases` | | |
-| `blocked-actions` | todas | `movement`, `chat`, `interact`, `block-break`, `block-place`, `damage`, `item-drop`, `item-pickup`, `inventory` |
+| `attack.auto.connections-per-minute` | `60` | How many turn `auto` on |
+| `attack.auto.minutes` | `10` | Stays on that long after the last flood |
+| `attack.min-playtime-minutes` | `30` | |
+| `attack.range.max-online` / `max-per-minute` | `3` / `5` | Per range |
+| `attack.queue-seconds` | `60` | Time to come back without losing the turn |
 
-Los textos están en `plugins/SuperAuth/lang/`.
+Like AntiVPN, **the proxy applies it if there is one**: put these keys in its `config.yml`. The command is typed on a server and the proxy reads it from the shared database. The `auto` state and the queue live in memory: a restart or `reload` clears them. Playtime is what the server counts, saved to the database on join and quit; with a proxy, the time each player spends connected and logged in is added. Accounts are recognized by name: whoever uses a veteran's name still needs their password.
 
-## Seguridad
+---
 
-- **Operadores:** hasta identificarse, a un operador **se le quita el OP** y se le devuelve al entrar o al salir: el servidor permite a un operador cambiar reglas del juego, leer datos o editar bloques de comandos sin ningún comando. Queda anotado en `suspended-ops.txt` por si el servidor cae. Vuelve con el mismo nivel y `bypassesPlayerLimit` de `ops.json`; si no se puede, **no vuelve** y el log pide `/op`. Un `/deop` mientras tanto se respeta; un plugin que quite el OP sin usar ese comando no se detecta. Los permisos que dé un plugin de permisos no se quitan; limítalos a cuentas identificadas.
-- **Nombre ocupado:** si alguien se conecta con tu nombre y no se identifica, al entrar desde tu última IP se le expulsa (salvo desde una IP local, que todos pueden compartir). Desde otra IP hay que esperar a que venza `auth.max-seconds`.
-- **Captcha:** frena bots genéricos, no a uno escrito contra SuperAuth: la fuente es la de Minecraft y un programa que lea el mapa puede reconocerla. Los límites de intentos siguen siendo la defensa de las claves.
-- **PIN:** son 10 000 combinaciones. Con los límites por defecto, quien cambie de IP puede probar 480 al día contra una cuenta. Usa `dialog` si eso es demasiado.
-- **Sesiones:** quien comparta la IP pública del dueño puede entrar en su cuenta durante `session.seconds`. Desactívalas con `session.enabled: false` si hay redes compartidas (colegios, cibercafés).
-- **Detrás de un proxy:** activa el reenvío de IP. Sin él todos parecen la misma IP. Los servidores no deben ser accesibles desde fuera, y en Velocity `log-command-executions` debe seguir en `false` para que las claves no queden en sus logs.
+## 🔒 Security
+
+- **Operators:** until they log in, an operator **loses OP** and gets it back on getting in or leaving: the server lets an operator change game rules, read data or edit command blocks without any command. It is written to `suspended-ops.txt` in case the server crashes. It comes back with the same level and `bypassesPlayerLimit` of `ops.json`; if that is not possible, **it does not come back** and the log asks for `/op`. A `/deop` meanwhile is respected; a plugin that removes OP without that command is not noticed. Permissions given by a permissions plugin are not removed; limit them to logged in accounts.
+- **Name taken:** if someone connects with your name and does not log in, joining from your last IP kicks them (except from a local IP, which everyone may share). From another IP you have to wait for `auth.max-seconds`.
+- **Captcha:** it stops generic bots, not one written against SuperAuth: the font is Minecraft's and a program reading the map can recognize it. Attempt limits are still what defends passwords.
+- **PIN:** there are 10,000 combinations. With the default limits, whoever changes IP can try 480 a day against one account. Use `dialog` if that is too many.
+- **Sessions:** whoever shares the owner's public IP can get into their account for `session.seconds`. Turn them off with `session.enabled: false` if there are shared networks (schools, internet cafés).
+- **Behind a proxy:** turn on IP forwarding. Without it everyone looks like the same IP. Servers must not be reachable from outside, above all with the BungeeCord style forwarding Spigot uses, and on Velocity `log-command-executions` must stay `false` so passwords do not end up in its logs.
+
+To report a vulnerability, read the [security policy](.github/SECURITY.md) first.
+
+---
+
+## 🤝 Contributing
+
+See [CONTRIBUTING.md](.github/CONTRIBUTING.md). The project is developed in English.
+
+---
+
+## 📄 License
+
+Licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+Made with ☕ by <a href="https://franciscosolis.cl">Fran</a>
+</div>
