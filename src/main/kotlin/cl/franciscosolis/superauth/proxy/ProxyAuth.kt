@@ -5,6 +5,7 @@ import cl.franciscosolis.superauth.auth.UserRepository
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /** The key of a message for the player, and whether they have to reconnect. */
@@ -32,9 +33,9 @@ class ProxyAuth(private val users: UserRepository, private val requests: Premium
         return true
     }
 
-    /** [online] says whether Mojang did verify them. */
-    fun postLogin(name: String, online: Boolean) {
-        if (verifying.remove(key(name)) && online) users.setPremium(name, true)
+    /** [mojang] is the UUID of the account Mojang verified, or `null` if it did not. */
+    fun postLogin(name: String, mojang: UUID?) {
+        if (verifying.remove(key(name)) && mojang != null) users.setPremium(name, mojang)
     }
 
     fun authenticate(connection: Any) {
@@ -59,7 +60,7 @@ class ProxyAuth(private val users: UserRepository, private val requests: Premium
                 Reply("premium.verify", kick = true)
             }
             else -> {
-                users.setPremium(name, false)
+                users.setPremium(name, null)
                 Reply("cracked.done", kick = true)
             }
         }

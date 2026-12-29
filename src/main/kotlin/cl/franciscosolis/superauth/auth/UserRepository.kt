@@ -3,6 +3,7 @@ package cl.franciscosolis.superauth.auth
 import cl.franciscosolis.simplecoreapi.modules.database.Database
 import java.sql.ResultSet
 import java.util.Locale
+import java.util.UUID
 
 /** How a player types their password. */
 enum class AuthMethod { DIALOG, GUI, COMMANDS }
@@ -11,9 +12,12 @@ data class User(
     val name: String,
     val passwordHash: String,
     val method: AuthMethod,
-    val premium: Boolean = false,
+    /** The Mojang account that was verified as the owner, or `null` outside premium mode. */
+    val premiumUuid: UUID? = null,
     val lastIp: String? = null,
-)
+) {
+    val premium: Boolean get() = premiumUuid != null
+}
 
 /**
  * Registered players. Names are compared ignoring case: on an offline mode server `Fran` and `fran`
@@ -29,15 +33,16 @@ class UserRepository(private val database: Database) {
                     "name VARCHAR(16) NOT NULL, " +
                     "password_hash VARCHAR(255) NOT NULL, " +
                     "auth_method VARCHAR(16) NOT NULL, " +
-                    "premium BOOLEAN NOT NULL DEFAULT FALSE, " +
+                    "premium BOOLEAN NOT NULL DEFAULT FALSE, " + // Unused: see premium_uuid.
                     "last_ip VARCHAR(45))",
+                "ALTER TABLE superauth_users ADD COLUMN premium_uuid VARCHAR(36)",
             ),
             namespace = "superauth",
         )
     }
 
     fun find(name: String): User? = database.query(
-        "SELECT name, password_hash, auth_method, premium, last_ip FROM superauth_users WHERE name_key = ?",
+        "SELECT name, password_hash, auth_method, premium_uuid, last_ip FROM superauth_users WHERE name_key = ?",
         key(name),
         map = ::read,
     ).firstOrNull()
@@ -45,8 +50,8 @@ class UserRepository(private val database: Database) {
     /** @return `false` if there already is an account with that name. */
     fun create(user: User): Boolean = runCatching {
         database.update(
-            "INSERT INTO superauth_users (name_key, name, password_hash, auth_method, premium, last_ip) VALUES (?, ?, ?, ?, ?, ?)",
-            key(user.name), user.name, user.passwordHash, user.method.name, user.premium, user.lastIp,
+            "INSERT INTO superauth_users (name_key, name, password_hash, auth_method, premium_uuid, last_ip) VALUES (?, ?, ?, ?, ?, ?)",
+            key(user.name), user.name, user.passwordHash, user.method.name, user.premiumUuid?.toString(), user.lastIp,
         )
     }.map { true }.getOrElse { if (find(user.name) == null) throw it else false }
 
@@ -62,9 +67,12 @@ class UserRepository(private val database: Database) {
         newHash, key(name), oldHash,
     ) > 0
 
-    /** Also takes the capital letters of [name]: Mojang's are the ones a premium player joins with. */
-    fun setPremium(name: String, premium: Boolean) {
-        database.update("UPDATE superauth_users SET premium = ?, name = ? WHERE name_key = ?", premium, name, key(name))
+    /**
+     * Turns premium mode on for the Mojang account [uuid], or off with `null`. Also takes the capital
+     * letters of [name]: Mojang's are the ones a premium player joins with.
+     */
+    fun setPremium(name: String, uuid: UUID?) {
+        database.update("UPDATE superauth_users SET premium_uuid = ?, name = ? WHERE name_key = ?", uuid?.toString(), name, key(name))
     }
 
     /** @return `true` if there was such an account. */
@@ -77,7 +85,7 @@ class UserRepository(private val database: Database) {
         name = row.getString(1),
         passwordHash = row.getString(2),
         method = AuthMethod.valueOf(row.getString(3)),
-        premium = row.getBoolean(4),
+        premiumUuid = row.getString(4)?.let(UUID::fromString),
         lastIp = row.getString(5),
     )
 }

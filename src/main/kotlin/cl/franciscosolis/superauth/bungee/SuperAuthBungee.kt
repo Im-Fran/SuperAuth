@@ -91,7 +91,7 @@ class SuperAuthBungee : Plugin(), Listener {
         if (event.isCancelled) return
         val connection = event.connection
         event.registerIntent(this)
-        database.async { auth.postLogin(connection.name, connection.isOnlineMode) }.whenComplete { _, error ->
+        database.async { auth.postLogin(connection.name, connection.uniqueId.takeIf { connection.isOnlineMode }) }.whenComplete { _, error ->
             if (error != null) logger.log(Level.SEVERE, "Could not save the premium mode of ${connection.name}", error)
             event.completeIntent(this)
         }

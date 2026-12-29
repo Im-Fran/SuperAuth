@@ -58,8 +58,9 @@ fun looksLikeTypedPassword(
 fun mayResume(address: InetAddress, operator: Boolean): Boolean = !address.isLoopbackAddress && !operator
 
 /**
- * Whether a player gets in without a password: their account is premium and the proxy had Mojang
- * verify them, which shows in a version 4 [uuid]. Offline mode ones are version 3.
+ * Whether a player gets in without a password: the proxy had Mojang verify them, which shows in a
+ * version 4 [uuid] (offline mode ones are version 3), and it is the account that turned premium mode
+ * on. The name alone is not enough: it may belong to someone else by now.
  */
-fun isPremiumLogin(enabled: Boolean, premium: Boolean, uuid: java.util.UUID): Boolean =
-    enabled && premium && uuid.version() == 4
+fun isPremiumLogin(enabled: Boolean, user: User?, uuid: java.util.UUID): Boolean =
+    enabled && uuid.version() == 4 && user?.premiumUuid == uuid

@@ -78,7 +78,7 @@ class ConnectionListener(
                 Join(
                     registered = user != null,
                     method = user?.method ?: auth.settings.method,
-                    premium = isPremiumLogin(auth.settings.premiumAutologin, user?.premium == true, uuid),
+                    premium = isPremiumLogin(auth.settings.premiumAutologin, user, uuid),
                     resumed = resumable && resume(name, ip),
                 )
             },

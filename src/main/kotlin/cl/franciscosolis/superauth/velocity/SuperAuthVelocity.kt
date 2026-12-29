@@ -90,7 +90,7 @@ class SuperAuthVelocity @Inject constructor(
     fun onPostLogin(event: PostLoginEvent): EventTask = EventTask.async {
         val player = event.player
         auth.forget(player)
-        runCatching { auth.postLogin(player.username, player.isOnlineMode) }
+        runCatching { auth.postLogin(player.username, player.uniqueId.takeIf { player.isOnlineMode }) }
             .onFailure { logger.error("Could not save the premium mode of {}", player.username, it) }
     }
 

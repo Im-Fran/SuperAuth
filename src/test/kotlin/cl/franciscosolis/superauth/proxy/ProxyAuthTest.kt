@@ -21,6 +21,7 @@ class ProxyAuthTest {
     private lateinit var users: UserRepository
     private lateinit var proxy: ProxyAuth
     private val connection = Any()
+    private val mojang = java.util.UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5")
 
     @BeforeTest
     fun setUp() {
@@ -55,9 +56,10 @@ class ProxyAuthTest {
         assertFalse(premium())
 
         assertTrue(proxy.preLogin("Fran", "a"))
-        proxy.postLogin("Fran", online = true)
+        proxy.postLogin("Fran", mojang)
 
         assertTrue(premium())
+        assertEquals(mojang, users.find("fran")!!.premiumUuid)
         assertEquals("Fran", users.find("fran")!!.name)
         assertTrue(proxy.preLogin("fran", "b"))
     }
@@ -69,7 +71,7 @@ class ProxyAuthTest {
 
         // It never reached postLogin: the next connection is an ordinary one.
         assertFalse(proxy.preLogin("fran", "a"))
-        proxy.postLogin("fran", online = false)
+        proxy.postLogin("fran", null)
         assertFalse(premium())
     }
 
@@ -83,12 +85,13 @@ class ProxyAuthTest {
 
     @Test
     fun `cracked goes back to the password`() {
-        users.setPremium("fran", true)
+        users.setPremium("fran", mojang)
         proxy.authenticate(connection)
 
         assertEquals(Reply("cracked.warning"), change(premium = false, confirmed = false))
         assertEquals(Reply("cracked.done", kick = true), change(premium = false))
         assertFalse(premium())
+        assertEquals(null, users.find("fran")!!.premiumUuid)
     }
 
     @Test

@@ -89,14 +89,20 @@ class PasswordInChatTest {
 
 class PremiumLoginTest {
 
+    private val verified = java.util.UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5")
+    private val account = User("fran", "hash", AuthMethod.DIALOG, premiumUuid = verified)
+
     @Test
-    fun `skips the password only for a verified premium account`() {
-        val verified = java.util.UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5")
+    fun `skips the password only for the mojang account that was verified`() {
+        val other = java.util.UUID.fromString("853c80ef-3c37-49fd-aa49-938b674adae6")
         val offline = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:fran".toByteArray())
 
-        kotlin.test.assertTrue(isPremiumLogin(enabled = true, premium = true, verified))
-        kotlin.test.assertFalse(isPremiumLogin(enabled = false, premium = true, verified))
-        kotlin.test.assertFalse(isPremiumLogin(enabled = true, premium = false, verified))
-        kotlin.test.assertFalse(isPremiumLogin(enabled = true, premium = true, offline))
+        kotlin.test.assertTrue(isPremiumLogin(enabled = true, account, verified))
+        kotlin.test.assertFalse(isPremiumLogin(enabled = false, account, verified))
+        // Mojang names change hands: the same name with another account.
+        kotlin.test.assertFalse(isPremiumLogin(enabled = true, account, other))
+        kotlin.test.assertFalse(isPremiumLogin(enabled = true, account.copy(premiumUuid = null), verified))
+        kotlin.test.assertFalse(isPremiumLogin(enabled = true, account.copy(premiumUuid = offline), offline))
+        kotlin.test.assertFalse(isPremiumLogin(enabled = true, null, verified))
     }
 }
