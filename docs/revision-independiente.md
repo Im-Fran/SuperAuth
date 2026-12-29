@@ -21,6 +21,8 @@ Tres fallos en las correcciones anteriores, ya resueltos (129 pruebas):
 - Un `/deop` mientras estaba retirado no hacía nada y el OP volvía. Probado en Paper desde la consola.
 - Desde una IP local, que todos comparten si el proxy no reenvía IP, se podía expulsar a quien se identificaba.
 
+Una segunda pasada encontró que un `/deop` por RCON o dentro de `execute … run` no se veía; corregido y cubierto por pruebas (130). Un `/deop` dentro de una función o hecho por un plugin sin comando sigue sin detectarse.
+
 ## Pendiente (menores)
 1. El modo `auto` no avisa en el log al encenderse ni dice si está activo, y los reintentos lo prolongan.
 2. `setpassword` y `unregister` solo expulsan en el servidor donde se escriben.

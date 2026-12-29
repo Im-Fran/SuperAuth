@@ -7,6 +7,7 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority
 import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerCommandPreprocessEvent
+import org.bukkit.event.server.RemoteServerCommandEvent
 import org.bukkit.event.server.ServerCommandEvent
 import java.io.File
 import java.util.Locale
@@ -134,6 +135,10 @@ class OpRevocations(private val ops: OpGuard) : Listener {
         if (!event.isCancelled) read(event.command)
     }
 
+    // Its own list of listeners, despite being a ServerCommandEvent.
+    @EventHandler(priority = EventPriority.MONITOR)
+    fun onRcon(event: RemoteServerCommandEvent) = onConsole(event)
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     fun onPlayer(event: PlayerCommandPreprocessEvent) {
         if (event.player.hasPermission("minecraft.command.deop")) read(event.message)
@@ -141,7 +146,9 @@ class OpRevocations(private val ops: OpGuard) : Listener {
 
     private fun read(line: String) {
         val words = line.removePrefix("/").trim().split(' ').filter { it.isNotEmpty() }
-        if (words.firstOrNull()?.lowercase(Locale.ROOT)?.removePrefix("minecraft:") != "deop") return
-        words.drop(1).forEach(ops::revoke)
+            .map { it.lowercase(Locale.ROOT).removePrefix("minecraft:") }
+        // Also behind `execute … run`. Revoking one too many only costs an /op.
+        val deop = words.indices.firstOrNull { words[it] == "deop" && (it == 0 || words[it - 1] == "run") } ?: return
+        words.drop(deop + 1).forEach(ops::revoke)
     }
 }

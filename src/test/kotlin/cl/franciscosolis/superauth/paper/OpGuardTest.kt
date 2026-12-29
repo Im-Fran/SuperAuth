@@ -104,6 +104,21 @@ class OpGuardTest {
     }
 
     @Test
+    fun `sees a deop however it is run`() {
+        fun revoked(line: String): Boolean {
+            val guard = guard().also { it.suspend(owner()) }
+            val plugin = MockBukkit.createMockPlugin()
+            server.pluginManager.registerEvents(OpRevocations(guard), plugin)
+            server.pluginManager.callEvent(org.bukkit.event.server.RemoteServerCommandEvent(server.consoleSender, line))
+            org.bukkit.event.HandlerList.unregisterAll(plugin)
+            return guard.names().isEmpty()
+        }
+        listOf("deop Owner", "/minecraft:deop Owner", "execute run deop Owner", "execute as @a run minecraft:deop Owner")
+            .forEach { assertTrue(revoked(it), it) }
+        listOf("say deop Owner", "deop Steve", "op Owner").forEach { assertFalse(revoked(it), it) }
+    }
+
+    @Test
     fun `leaves alone who was made operator again meanwhile`() {
         val owner = owner()
         val guard = guard().also { it.suspend(owner) }
