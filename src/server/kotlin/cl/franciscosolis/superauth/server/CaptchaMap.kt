@@ -8,31 +8,37 @@ import org.bukkit.persistence.PersistentDataType
 import org.bukkit.plugin.Plugin
 
 /**
- * Lends a player the captcha map. What it replaces travels inside the map itself, so it survives
- * in the player's data even if the server dies while they hold it.
+ * Lends a player the captcha map, which is only marked: what it replaces is kept in the player's own
+ * data, so that the server saves both in the same write and a crash loses nothing. Never in the item,
+ * which someone in creative mode can make up with whatever bytes they like.
  */
 class CaptchaMap(plugin: Plugin, private val codec: ItemCodec) {
 
     private val key = NamespacedKey(plugin, "captcha-replaced")
 
-    fun holds(player: Player): Boolean = player.inventory.contents.any { replaced(it) != null }
+    fun holds(player: Player): Boolean = player.inventory.contents.any(::isLent)
 
     /** Puts [map] in the main hand of [player]. */
     fun give(player: Player, map: ItemStack) {
         restore(player)
         val held = player.inventory.itemInMainHand
         val bytes = if (held.type == Material.AIR) ByteArray(0) else codec.encodeItem(held)
-        map.editItem { it.persistentDataContainer.set(key, PersistentDataType.BYTE_ARRAY, bytes) }
+        player.persistentDataContainer.set(key, PersistentDataType.BYTE_ARRAY, bytes)
+        map.editItem { it.persistentDataContainer.set(key, PersistentDataType.BOOLEAN, true) }
         player.inventory.setItemInMainHand(map)
     }
 
     fun restore(player: Player) {
         player.inventory.contents.forEachIndexed { slot, item ->
-            val bytes = replaced(item) ?: return@forEachIndexed
-            player.inventory.setItem(slot, if (bytes.isEmpty()) null else codec.decodeItem(bytes))
+            if (!isLent(item)) return@forEachIndexed
+            val data = player.persistentDataContainer
+            // A map of someone else has nothing of this player behind it.
+            val bytes = data.get(key, PersistentDataType.BYTE_ARRAY)?.takeIf { it.isNotEmpty() }
+            player.inventory.setItem(slot, bytes?.let(codec::decodeItem))
+            data.remove(key)
         }
     }
 
-    private fun replaced(item: ItemStack?): ByteArray? =
-        item?.itemMeta?.persistentDataContainer?.get(key, PersistentDataType.BYTE_ARRAY)
+    // Whatever type the mark has: maps of earlier builds carried bytes there.
+    private fun isLent(item: ItemStack?): Boolean = item?.itemMeta?.persistentDataContainer?.keys?.contains(key) == true
 }

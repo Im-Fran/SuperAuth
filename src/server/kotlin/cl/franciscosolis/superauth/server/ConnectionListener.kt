@@ -120,8 +120,6 @@ class ConnectionListener(
     /** Asks [player] to authenticate, or lets them straight in if [resume] and their session is open. */
     fun welcome(player: Player, resume: Boolean) {
         auth.state.forget(player.uniqueId)
-        // Also gives back what a map replaced if the server died while they held it.
-        captcha.cancel(player)
         val name = player.name
         val ip = player.ip
         val uuid = player.uniqueId
@@ -132,6 +130,8 @@ class ConnectionListener(
         val resumable = resume && mayResume(player.address!!.address, player.isOp || auth.ops.isSuspended(uuid))
         // Before anything else can happen: they may not be who they say.
         auth.ops.suspend(player)
+        // Also gives back what a map replaced if the server died while they held it.
+        captcha.cancel(player)
         auth.async(
             player,
             {

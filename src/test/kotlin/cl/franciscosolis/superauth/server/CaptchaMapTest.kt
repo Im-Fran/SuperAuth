@@ -48,4 +48,20 @@ class CaptchaMapTest {
 
         assertTrue(player.inventory.itemInMainHand.type.isAir)
     }
+
+    @Test
+    fun `a map from someone else brings nothing with it`() {
+        val server = MockBukkit.getMock()!!
+        val maps = MockBukkit.createMockPlugin().let { CaptchaMap(it, PaperPlatform(it)) }
+        val owner = server.addPlayer()
+        owner.inventory.setItemInMainHand(ItemStack(Material.DIAMOND, 7))
+        maps.give(owner, ItemStack(Material.FILLED_MAP))
+        // Whoever holds a copy of the map, or makes one up in creative, gets no item out of it.
+        val other = server.addPlayer()
+        other.inventory.setItemInMainHand(owner.inventory.itemInMainHand.clone())
+
+        maps.restore(other)
+
+        assertTrue(other.inventory.itemInMainHand.type.isAir)
+    }
 }
