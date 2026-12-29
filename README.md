@@ -2,7 +2,7 @@
 
 Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
 
-**Estado: fases 1 a 5 de 7.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md), [fase 5](docs/pruebas-fase-5.md)).
+**Estado: fases 1 a 6 de 7.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md), [fase 5](docs/pruebas-fase-5.md), [fase 6](docs/pruebas-fase-6.md)).
 
 ## Métodos
 
@@ -66,6 +66,41 @@ Configuración del proxy (`config.yml`):
 Los operadores tienen todos (`superauth.admin.*`). Sobre la cuenta de un operador o de alguien con permisos de administración solo pueden actuar un operador o la consola. La cuenta recuerda que alguien fue del equipo, en cualquier servidor que comparta la base: un permiso recién dado protege cuando la persona entra una vez, y quitarlo no borra la marca (solo un operador o la consola pueden actuar sobre ella).
 
 `reload` no cambia de base de datos: para eso hay que reiniciar. Para migrar, escribe los datos de la otra base en `database.*`, ejecuta `reload` y `migrate`, cambia `database.type` y reinicia.
+
+## Acciones, títulos, placeholders y eventos
+
+En `config.yml`, cada lista se ejecuta en orden:
+
+```yaml
+actions:
+  before-register:        # al pedirle que se registre
+    - "teleport world 0 64 0"
+    - "msg <green>Hola {player}"
+  before-login: []
+  after-register:         # al entrar recién registrado
+    - "console give {player} bread 8"
+  after-login:            # al entrar con cuenta (clave, sesión, premium o forcelogin)
+    - "wait 1"
+    - "lastlocation"
+```
+
+| Acción | Qué hace |
+|---|---|
+| `msg <texto>` | Mensaje en formato MiniMessage |
+| `cmd <comando>` / `console <comando>` | Lo ejecuta el jugador / la consola |
+| `teleport <mundo> <x> <y> <z> [yaw pitch]` | Teletransporta |
+| `lastlocation` | Vuelve a donde estaba antes del primer `teleport` sin identificarse |
+| `server <nombre>` | Lo envía a otro servidor del proxy |
+| `wait <segundos>` | Espera antes de la siguiente |
+| `resourcepack <url> [sha1]` | Ofrece un resource pack |
+
+Variables: `{player}`, `{world}`, `{x}`, `{y}`, `{z}`, `{yaw}`, `{pitch}` y los placeholders de PlaceholderAPI. En `console`, si un valor no es una sola palabra (letras, números, `_ . : -`), la acción no se ejecuta.
+
+**Títulos:** al entrar se muestra un título (`titles.enabled`, textos `title.*` en `lang/`).
+
+**PlaceholderAPI:** `%superauth_authenticated%`, `%superauth_registered%`, `%superauth_method%`, `%superauth_premium%`.
+
+**Eventos** (`cl.franciscosolis.superauth.paper.api`): `BeforeRegisterEvent`, `BeforeLoginEvent` y `BeforeCaptchaEvent`, cancelables (los dos primeros rechazan el intento; el último omite el captcha); `AfterRegisterEvent`, `AfterLoginEvent` (con `reason`) y `AfterCaptchaEvent`. Un plugin Paper que los use debe declarar `SuperAuth` como dependencia con `join-classpath: true`.
 
 ## Requisitos
 
