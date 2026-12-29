@@ -2,6 +2,7 @@ package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.database.Database
+import cl.franciscosolis.simplecoreapi.paper.modules.messaging.MessagingModule
 import cl.franciscosolis.simplecoreapi.paper.modules.tasks.TasksModule
 import cl.franciscosolis.superauth.auth.AuthResult
 import cl.franciscosolis.superauth.auth.AuthService
@@ -9,6 +10,7 @@ import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import java.util.logging.Level
 import kotlin.math.ceil
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.DurationUnit
 
 /** What the listeners and commands share. */
@@ -22,6 +24,20 @@ class PaperAuth(
 ) {
 
     val tasks = requireModule<TasksModule>()
+
+    private val messaging = requireModule<MessagingModule>()
+
+    fun authenticate(player: Player) {
+        state.authenticate(player.uniqueId)
+        tellProxy(player, attempts = PROXY_ATTEMPTS)
+    }
+
+    // The proxy announces the channel shortly after the player joins, and a server without a proxy
+    // never does: hence a few tries, and no more.
+    private fun tellProxy(player: Player, attempts: Int) {
+        if (messaging.send(plugin, player, "auth", ByteArray(0)) || attempts <= 1) return
+        tasks.runFor(plugin, player, delay = 500.milliseconds) { tellProxy(player, attempts - 1) }
+    }
 
     /**
      * Runs [work] off the main thread and hands its result to [then] on the thread of [player], unless
@@ -59,7 +75,7 @@ class PaperAuth(
             val length = settings.passwordLength
             when (result) {
                 AuthResult.Success -> {
-                    state.authenticate(id)
+                    authenticate(player)
                     messages.send(player, success)
                     succeeded()
                 }
@@ -84,5 +100,7 @@ class PaperAuth(
         }
     }
 }
+
+private const val PROXY_ATTEMPTS = 20
 
 val Player.ip: String get() = address!!.address.hostAddress

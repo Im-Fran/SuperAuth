@@ -2,6 +2,7 @@ package cl.franciscosolis.superauth.paper
 
 import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.auth.JoinRefusal
+import cl.franciscosolis.superauth.auth.isPremiumLogin
 import cl.franciscosolis.superauth.auth.mayResume
 import cl.franciscosolis.superauth.auth.refuseJoin
 import org.bukkit.Bukkit
@@ -15,6 +16,9 @@ import org.bukkit.event.player.PlayerQuitEvent
 import java.util.logging.Level
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+
+/** What the database says about who just joined. */
+private data class Join(val registered: Boolean, val method: AuthMethod, val premium: Boolean, val resumed: Boolean)
 
 /** Who gets in, and what happens between joining and authenticating. */
 class ConnectionListener(
@@ -65,18 +69,24 @@ class ConnectionListener(
         captcha.cancel(player)
         val name = player.name
         val ip = player.ip
+        val uuid = player.uniqueId
         val resumable = resume && mayResume(player.address!!.address, player.isOp)
         auth.async(
             player,
             {
-                val method = find(name)?.method
-                Triple(method != null, method ?: auth.settings.method, resumable && resume(name, ip))
+                val user = find(name)
+                Join(
+                    registered = user != null,
+                    method = user?.method ?: auth.settings.method,
+                    premium = isPremiumLogin(auth.settings.premiumAutologin, user?.premium == true, uuid),
+                    resumed = resumable && resume(name, ip),
+                )
             },
             failed = { player.kick(auth.messages.get("kick.unavailable", player)) },
-        ) { (registered, method, resumed) ->
-            if (resumed) {
-                auth.state.authenticate(player.uniqueId)
-                auth.messages.send(player, "login.resumed")
+        ) { (registered, method, premium, resumed) ->
+            if (premium || resumed) {
+                auth.authenticate(player)
+                auth.messages.send(player, if (premium) "login.premium" else "login.resumed")
             } else {
                 val asksCaptcha = auth.settings.captchaEnabled &&
                     (!registered || Random.nextDouble() < auth.settings.captchaProbability)
