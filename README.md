@@ -2,7 +2,7 @@
 
 Autenticación para servidores Minecraft en modo offline, en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI).
 
-**Estado: las 7 fases del diseño están implementadas.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. El AntiVPN rechaza Tor, proxies y VPN. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md), [fase 5](docs/pruebas-fase-5.md), [fase 6](docs/pruebas-fase-6.md), [fase 7](docs/pruebas-fase-7.md)).
+**Estado: las 7 fases del diseño están implementadas.** En Paper hay captcha, y registro y login con diálogo nativo, PIN en inventario o comandos; nada se puede hacer antes. Velocity y BungeeCord añaden el modo premium. El AntiVPN rechaza Tor, proxies y VPN, el modo bajo ataque pone una fila y los scripts se editan en el juego. Probado en un servidor Paper real con bots, no con un cliente de Minecraft ([fase 1](docs/pruebas-fase-1.md), [fase 2](docs/pruebas-fase-2.md), [fase 3](docs/pruebas-fase-3.md), [fase 4](docs/pruebas-fase-4.md), [fase 5](docs/pruebas-fase-5.md), [fase 6](docs/pruebas-fase-6.md), [fase 7](docs/pruebas-fase-7.md), [ataque y scripts](docs/pruebas-ataque-y-scripts.md)).
 
 ## Métodos
 
@@ -48,6 +48,7 @@ Configuración del proxy (`config.yml`):
 | `auth-server` | vacío | Si está vacío, el jugador se queda en el primer servidor al que llegue |
 | `premium.require-permission` | `false` | Con `true` hacen falta `superauth.premium` / `superauth.cracked` |
 | `antivpn.*` | activado | Ver [AntiVPN](#antivpn) |
+| `attack.*` | | Ver [Modo bajo ataque](#modo-bajo-ataque) |
 
 ## Mi cuenta y administración
 
@@ -61,6 +62,8 @@ Configuración del proxy (`config.yml`):
 | `/superauth forcelogin <nombre>` | `forcelogin` | Deja entrar sin clave ni captcha |
 | `/superauth premium <nombre>` | `premium` | Pide modo premium: Mojang verifica su siguiente conexión (5 min, desde su última IP) |
 | `/superauth cracked <nombre>` | `cracked` | Quita el modo premium |
+| `/superauth attack [on\|off\|auto]` | `attack` | [Modo bajo ataque](#modo-bajo-ataque) |
+| `/superauth scripts` | `scripts` | Editor de [scripts](#scripts) |
 | `/superauth reload` | `reload` | Relee configuración y textos sin desconectar a nadie |
 | `/superauth migrate <sqlite\|mysql>` | `migrate` | Copia las cuentas a la otra base, sin pisar las que existan |
 
@@ -117,6 +120,42 @@ Con un proxy, la consulta la hace **el proxy**: instala SuperAuth en él y confi
 
 Las respuestas se guardan 1 hora. Si el servicio no responde en 2 segundos o responde otra cosa, se aplica la última respuesta que hubiera sobre esa IP y, si no hay ninguna, **se deja entrar**; queda un aviso en el log (uno cada 5 minutos). El servicio admite 30 consultas cada 10 segundos y 120 por minuto: durante una avalancha de IP distintas, las que excedan entran sin comprobar.
 
+## Modo bajo ataque
+
+`/superauth attack on|off|auto` (permiso `superauth.admin.attack`; sin argumento dice el modo). En `auto`, el inicial, se enciende solo cuando llegan muchas conexiones y se apaga cuando paran. Mientras está activo:
+
+- **Solo entran cuentas con tiempo de juego.** Los desconocidos y las cuentas recientes se rechazan.
+- **Cada rango de IP** (/24, o /64 en IPv6) tiene un máximo de jugadores dentro y de entradas por minuto.
+- **Quien no cabe recibe un número en la fila** y conserva el turno si vuelve a entrar a tiempo.
+
+| Clave | Por defecto | |
+|---|---|---|
+| `attack.auto.connections-per-minute` | `60` | Con las que `auto` lo enciende |
+| `attack.auto.minutes` | `10` | Sigue encendido ese tiempo tras la última avalancha |
+| `attack.min-playtime-minutes` | `30` | |
+| `attack.range.max-online` / `max-per-minute` | `3` / `5` | Por rango |
+| `attack.queue-seconds` | `60` | Tiempo para volver sin perder el turno |
+
+Como el AntiVPN, **lo aplica el proxy si lo hay**: pon estas claves en su `config.yml`. El comando se escribe en un servidor y el proxy lo lee de la base compartida. El estado de `auto` y la fila viven en memoria: un reinicio o `reload` los borra. El tiempo de juego es el que cuenta el servidor, guardado en la base al entrar y salir. Las cuentas se reconocen por el nombre: quien use el de un veterano sigue necesitando su clave.
+
+## Scripts
+
+Acciones que se ejecutan según la fase, editables en el juego con `/superauth scripts` (permiso `superauth.admin.scripts`) o como archivos en `plugins/SuperAuth/scripts/` seguidos de `/superauth reload`.
+
+```yaml
+enabled: true
+phase: during        # before: al llegar · during: mientras se identifica · after: ya dentro
+when: any            # any, register o login
+permission: ''       # solo para quien lo tenga
+every: 10            # segundos para repetir mientras dure la fase; 0 es una vez
+actions:
+  - "msg <yellow>Identifícate para jugar"
+```
+
+Las acciones son las de `actions.*` (abajo), que siguen funcionando y se ejecutan antes. Para mensajes clicables, usa etiquetas de MiniMessage: `msg <click:run_command:'/spawn'>Ir al spawn</click>`. Antes de identificarse, `server` solo sirve para ir al servidor de autenticación y los botones solo para comandos de autenticación.
+
+**Solo un operador (o quien edite los archivos) puede crear, cambiar, probar o borrar un script con `cmd`, `console` o `<click`**: si no, el permiso de editar scripts valdría tanto como la consola.
+
 ## Requisitos
 
 - Java 25
@@ -155,6 +194,7 @@ Si otro plugin ya usa uno de esos nombres, sin identificarse solo funciona la fo
 | `auth.method` | `dialog` | `dialog`, `gui` o `commands` |
 | `premium.autologin` | `false` | Sin clave para las cuentas premium verificadas por el proxy |
 | `antivpn.*` | activado | Solo sin proxy; ver [AntiVPN](#antivpn) |
+| `attack.*` | | Solo sin proxy; ver [Modo bajo ataque](#modo-bajo-ataque) |
 | `captcha.enabled` / `login-probability` / `attempts` | `true` / `1.0` / `3` | La probabilidad solo vale al iniciar sesión, de `0` a `1` |
 | `password.min-length` / `max-length` | `8` / `64` | |
 | `attempts.max-per-ip` / `lock-minutes` | `5` / `15` | Por cuenta e IP |
