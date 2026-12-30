@@ -77,8 +77,8 @@ fun parseSetting(
             key in SETTING_CHOICES -> text.lowercase().takeIf { it in SETTING_CHOICES.getValue(key) }
             key.startsWith("commands.") -> text.lowercase().takeIf { isFreeCommand(key, it, current, taken) }
             key == "antivpn.url" -> text.takeIf(::isWebAddress)
-            // A password may start or end with a space.
-            key == "database.password" -> typed
+            // A password may start or end with a space. Saving the empty field keeps the one there is.
+            key == "database.password" -> typed.ifEmpty { current(key)?.toString().orEmpty() }
             else -> text
         }
     }

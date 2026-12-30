@@ -138,4 +138,11 @@ class ConfigEditorTest {
         assertEquals("a••••", mask("abcde"))
         assertEquals("a••••f", mask("abcdef"))
     }
+
+    @Test
+    fun `keeps the password when the field is left empty`() {
+        values["database.password"] = "secret"
+        assertEquals("secret", parse("database.password", ""))
+        assertEquals(" x ", parse("database.password", " x "))
+    }
 }

@@ -114,10 +114,10 @@ class ConfigMenus(
             }
             is Control.Input -> {
                 val raw = config[control.key].toString()
-                val lines = if (control.secret) {
-                    listOf(line(mask(raw), NamedTextColor.WHITE), auth.messages.get("config.length", player, mapOf("count" to "${raw.length}")))
-                } else {
-                    listOf(line(shorten(raw), NamedTextColor.WHITE))
+                val lines = when {
+                    !control.secret -> listOf(line(shorten(raw), NamedTextColor.WHITE))
+                    !player.isOp -> listOf(line(HIDDEN, NamedTextColor.WHITE))
+                    else -> listOf(line(mask(raw), NamedTextColor.WHITE), auth.messages.get("config.length", player, mapOf("count" to "${raw.length}")))
                 }
                 val click = auth.hint(player, "click", "edit")
                 menu.set(control.slot, setting(control.key, control.icon, lines, listOf(click))) {
@@ -281,6 +281,7 @@ class ConfigMenus(
 
     private companion object {
         const val SHOWN = 60
+        const val HIDDEN = "••••"
         const val MAX_LENGTH = 1024
     }
 }
