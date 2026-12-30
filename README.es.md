@@ -200,7 +200,7 @@ Con un proxy, las expulsiones de `unregister`, `setpassword`, `premium` y `crack
 En `/superauth`, el botón **Administración** abre un menú con los usuarios, la configuración, los textos, los scripts, el modo bajo ataque y la recarga; cada entrada pide su permiso.
 
 - **Configuración** (`superauth.admin.config`): un menú por sección (inicio de sesión, seguridad, captcha, acciones, bajo ataque, AntiVPN, comandos y base de datos), más el lugar de inicio de sesión. Cada ajuste tiene nombre y descripción en vez de su clave: los interruptores cambian con un clic, las opciones están todas a la vista y los números suben con clic izquierdo y bajan con el derecho (shift para escribirlos). Cada cambio se guarda y se aplica al momento; `database.*` se aplica al reiniciar.
-- **Textos** (mismo permiso): los de `lang/es.yml` y `lang/en.yml`.
+- **Textos** (mismo permiso): los de `lang/es.yml` y `lang/en.yml`, por categoría. Cada uno se llama según dónde se lee y muestra cómo se ve, con su color; el clic izquierdo lo cambia y el derecho recupera el original.
 - Sin ser operador, el permiso solo alcanza para `language`, `titles.enabled`, `tab.show-heads`, `auth.reminder-seconds`, los textos y las acciones que no ejecutan comandos. Todo lo demás pide OP.
 - Con un proxy, desde aquí solo se edita la configuración de este servidor, no la del proxy.
 

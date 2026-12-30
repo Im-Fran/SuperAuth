@@ -200,7 +200,7 @@ With a proxy, the kicks of `unregister`, `setpassword`, `premium` and `cracked` 
 In `/superauth`, the **Administration** button opens a menu with users, configuration, texts, scripts, under attack mode and reload; each entry asks for its permission.
 
 - **Configuration** (`superauth.admin.config`): a menu per section (login, security, captcha, actions, under attack, AntiVPN, commands and database), plus the place to log in. Settings have a name and a description instead of their key: switches turn with a click, choices are all in sight, and numbers go up with a left click and down with a right one (shift to type them). Each change is saved and applied right away; `database.*` applies on restart.
-- **Texts** (same permission): those of `lang/es.yml` and `lang/en.yml`.
+- **Texts** (same permission): those of `lang/es.yml` and `lang/en.yml`, by category. Each one is named after where it is read and shows how it looks, in color; left click changes it and right click brings back the original.
 - Without being an operator, the permission only covers `language`, `titles.enabled`, `tab.show-heads`, `auth.reminder-seconds`, the texts and actions that do not run commands. Everything else needs OP.
 - With a proxy, only the configuration of this server is edited from here, not the proxy's.
 

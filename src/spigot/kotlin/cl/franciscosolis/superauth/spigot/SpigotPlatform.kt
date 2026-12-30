@@ -93,8 +93,14 @@ class SpigotPlatform(override val plugin: Plugin) : ServerPlatform {
             if (action == null) menu.set(slot, item) else menu.set(slot, item) { action(it.type) }
         }
 
-        override fun paginate(buttons: List<Pair<ItemStack, () -> Unit>>, previous: ItemStack, next: ItemStack) =
-            menu.paginate(buttons.map { (item, action) -> MenuButton(item) { action() } }, previous, next)
+        override fun paginate(buttons: List<Pair<ItemStack, (ClickType) -> Unit>>, previous: ItemStack, next: ItemStack) =
+            menu.paginate(buttons.map { (item, action) -> MenuButton(item) { action(it.type) } }, previous, next)
+
+        override var page: Int
+            get() = menu.page
+            set(value) {
+                menu.page = value
+            }
 
         override fun search(slot: Int, item: ItemStack, title: Component) = menu.search(slot, item, title.legacy())
 

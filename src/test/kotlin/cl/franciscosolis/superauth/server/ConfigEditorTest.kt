@@ -53,7 +53,7 @@ class ConfigEditorTest {
                 }
                 listOf("setting-name.$name", "setting-help.$name") + options.map { optionKey(name, it.value) }
             }
-        Messages.TEXTS.forEach { (language, texts) -> assertEquals(emptyList(), keys - texts.keys, "$language") }
+        Messages.DEFAULTS.forEach { (language, texts) -> assertEquals(emptyList(), keys - texts.keys, "$language") }
     }
 
     @Test

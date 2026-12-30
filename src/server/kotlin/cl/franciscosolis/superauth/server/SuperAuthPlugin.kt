@@ -41,6 +41,7 @@ abstract class SuperAuthPlugin : JavaPlugin() {
 
     private var logFilter: LogFilter? = null
     private var configMenus: ConfigMenus? = null
+    private var textMenus: TextMenus? = null
     private val registry = CommandRegistry(
         { name, aliases, complete, execute -> platform.registerCommand(name, aliases, complete, execute) },
         { platform.unregisterCommand(it) },
@@ -181,9 +182,12 @@ abstract class SuperAuthPlugin : JavaPlugin() {
         val scriptMenus = ScriptMenus(auth, actions)
         val configMenus = ConfigMenus(auth, actions, config, ::reload) { checkNotNull(this.configMenus) }
         this.configMenus = configMenus
-        val panel = AdminMenus(auth, actions, accounts, configMenus, scriptMenus)
+        val textMenus = TextMenus(auth, actions, ::reload) { checkNotNull(this.textMenus) }
+        this.textMenus = textMenus
+        val panel = AdminMenus(auth, actions, accounts, configMenus, scriptMenus, textMenus)
         accounts.admin = panel
         configMenus.back = panel::open
+        textMenus.back = panel::open
         configMenus.lobby = accounts::openSpawn
         AdminCommand(auth, actions, accounts, scriptMenus, configMenus, registry).register()
         commands = listOf(

@@ -12,6 +12,7 @@ class AdminMenus(
     private val accounts: AccountMenus,
     private val config: ConfigMenus,
     private val scripts: ScriptMenus,
+    private val texts: TextMenus,
 ) {
 
     /** Whether [player] has anything to do in it. */
@@ -30,7 +31,7 @@ class AdminMenus(
         if (!actions.has(player, AdminAction.CONFIG)) {
             button(11, AdminAction.LOBBY, Material.RESPAWN_ANCHOR, "config.lobby") { accounts.openSpawn(player) }
         }
-        button(12, AdminAction.CONFIG, Material.WRITABLE_BOOK, "panel.texts") { config.openTexts(player) }
+        button(12, AdminAction.CONFIG, Material.WRITABLE_BOOK, "panel.texts") { texts.open(player) }
         button(14, AdminAction.SCRIPTS, Material.COMMAND_BLOCK, "panel.scripts") { scripts.open(player) }
         button(15, AdminAction.ATTACK, Material.SHIELD, "panel.attack") { openAttack(player) }
         button(16, AdminAction.RELOAD, Material.CLOCK, "panel.reload") {

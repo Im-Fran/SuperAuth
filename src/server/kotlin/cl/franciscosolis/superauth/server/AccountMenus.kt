@@ -8,6 +8,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
+import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.SkullMeta
 
@@ -103,7 +104,7 @@ class AccountMenus(
         auth.global(player, { users() }) { users ->
             val menu = menu(player, "admin.title", rows = 6)
             menu.paginate(
-                users.map { user -> head(player, user) to { openUser(player, user.name) } },
+                users.map { user -> head(player, user) to { _: ClickType -> openUser(player, user.name) } },
                 item(player, Material.ARROW, "admin.previous"),
                 item(player, Material.ARROW, "admin.next"),
             )

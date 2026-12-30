@@ -32,7 +32,10 @@ interface ItemCodec {
 interface GameMenu {
     val holder: InventoryHolder
     fun set(slot: Int, item: ItemStack, action: ((ClickType) -> Unit)? = null)
-    fun paginate(buttons: List<Pair<ItemStack, () -> Unit>>, previous: ItemStack, next: ItemStack)
+    fun paginate(buttons: List<Pair<ItemStack, (ClickType) -> Unit>>, previous: ItemStack, next: ItemStack)
+
+    /** The page of [paginate] being shown, from 0. */
+    var page: Int
     fun search(slot: Int, item: ItemStack, title: Component)
     fun open(player: Player)
     fun close(player: Player)

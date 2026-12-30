@@ -18,10 +18,7 @@ class Messages(private val platform: ServerPlatform, defaultLocale: Locale) {
 
     private val translations = requireModule<TranslationsModule>().open(
         File(platform.plugin.dataFolder, "lang"),
-        mapOf(
-            Locale.ENGLISH to ENGLISH + premium(Locale.ENGLISH) + STANDALONE_ENGLISH,
-            SPANISH_LOCALE to SPANISH + premium(SPANISH_LOCALE) + STANDALONE_SPANISH,
-        ),
+        DEFAULTS,
         defaultLocale,
     )
 
@@ -55,8 +52,13 @@ class Messages(private val platform: ServerPlatform, defaultLocale: Locale) {
         val LANGUAGES = listOf("es", "en")
         val KEYS: Set<String> get() = ENGLISH.keys + premium(Locale.ENGLISH).keys
 
-        /** The texts that are only of the server, by language. */
-        internal val TEXTS: Map<Locale, Map<String, String>> get() = mapOf(Locale.ENGLISH to ENGLISH, SPANISH_LOCALE to SPANISH)
+        /** What the files of `lang/` start with, by language. */
+        val DEFAULTS: Map<Locale, Map<String, String>> by lazy {
+            mapOf(
+                Locale.ENGLISH to ENGLISH + premium(Locale.ENGLISH) + STANDALONE_ENGLISH,
+                SPANISH_LOCALE to SPANISH + premium(SPANISH_LOCALE) + STANDALONE_SPANISH,
+            )
+        }
 
         private val SPANISH_LOCALE = Locale.forLanguageTag("es")
 
@@ -419,6 +421,28 @@ class Messages(private val platform: ServerPlatform, defaultLocale: Locale) {
             "lobby.name-island" to "Island",
             "lobby.name-sanctuary" to "Sanctuary",
             "lobby.name-crystal" to "Glass",
+            "editor.click" to "<yellow>Left click to change",
+            "editor.restore-hint" to "<gray>Right click for the original",
+            "editor.restore" to "<red>Restore",
+            "editor.confirm-restore" to "Restore the original?",
+            "editor.already-original" to "<gray>It is the original already.",
+            "editor.field" to "Text (MiniMessage)",
+            "editor.variables" to "<gray>Variables: {value}",
+            "editor.count" to "<gray>{value} texts",
+            "editor.description" to "Description: {value}",
+            "editor.category-accounts" to "<yellow>Register and log in",
+            "editor.category-pin" to "<yellow>PIN keypad",
+            "editor.category-captcha" to "<yellow>Captcha",
+            "editor.category-errors" to "<yellow>Errors and warnings",
+            "editor.category-kicks" to "<yellow>Kick messages",
+            "editor.category-premium" to "<yellow>Premium mode",
+            "editor.category-account" to "<yellow>My account and buttons",
+            "editor.category-admin" to "<yellow>Administration",
+            "editor.category-config" to "<yellow>Configuration menus",
+            "editor.category-scripts" to "<yellow>Scripts editor",
+            "editor.language" to "<gray>Editing: {value}",
+            "editor.empty" to "<red>Not saved: a text cannot be empty.",
+            "editor.missing" to "<yellow>Saved, but without {value}: players will not see it.",
         )
         private val SPANISH = mapOf(
             "register.usage" to "<yellow>Regístrate con /{command} \\<clave> \\<clave>",
@@ -762,6 +786,28 @@ class Messages(private val platform: ServerPlatform, defaultLocale: Locale) {
             "lobby.name-island" to "Isla",
             "lobby.name-sanctuary" to "Santuario",
             "lobby.name-crystal" to "Cristal",
+            "editor.click" to "<yellow>Clic izquierdo para cambiar",
+            "editor.restore-hint" to "<gray>Clic derecho para el original",
+            "editor.restore" to "<red>Restaurar",
+            "editor.confirm-restore" to "¿Restaurar el original?",
+            "editor.already-original" to "<gray>Ya es el original.",
+            "editor.field" to "Texto (MiniMessage)",
+            "editor.variables" to "<gray>Variables: {value}",
+            "editor.count" to "<gray>{value} textos",
+            "editor.description" to "Descripción: {value}",
+            "editor.category-accounts" to "<yellow>Registro e inicio de sesión",
+            "editor.category-pin" to "<yellow>Teclado PIN",
+            "editor.category-captcha" to "<yellow>Captcha",
+            "editor.category-errors" to "<yellow>Errores y avisos",
+            "editor.category-kicks" to "<yellow>Expulsiones",
+            "editor.category-premium" to "<yellow>Modo premium",
+            "editor.category-account" to "<yellow>Mi cuenta y botones",
+            "editor.category-admin" to "<yellow>Administración",
+            "editor.category-config" to "<yellow>Menús de configuración",
+            "editor.category-scripts" to "<yellow>Editor de scripts",
+            "editor.language" to "<gray>Editando: {value}",
+            "editor.empty" to "<red>No se guardó: un texto no puede quedar vacío.",
+            "editor.missing" to "<yellow>Guardado, pero sin {value}: los jugadores no lo verán.",
         )
     }
 }

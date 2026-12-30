@@ -21,7 +21,7 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
             scripts.all().map { script ->
                 val material = if (script.enabled) Material.WRITABLE_BOOK else Material.BOOK
                 val lore = listOf(text(player, "scripts.phase", phase(player, script.phase))) + script.actions.map(::plain)
-                item(material, plain(script.name), lore) to { edit(player, script.name) }
+                item(material, plain(script.name), lore) to { _: ClickType -> edit(player, script.name) }
             },
             item(Material.ARROW, text(player, "admin.previous")),
             item(Material.ARROW, text(player, "admin.next")),

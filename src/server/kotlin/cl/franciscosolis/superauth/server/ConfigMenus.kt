@@ -1,7 +1,5 @@
 package cl.franciscosolis.superauth.server
 
-import cl.franciscosolis.simplecoreapi.module.requireModule
-import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
@@ -10,9 +8,8 @@ import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
-import java.util.logging.Level
 
-/** The in-game editor of `config.yml` and of the texts of `lang/`. Every change is saved and applied. */
+/** The in-game editor of `config.yml`. Every change is saved and applied. */
 class ConfigMenus(
     private val auth: ServerAuth,
     private val actions: AdminActions,
@@ -243,76 +240,7 @@ class ConfigMenus(
             auth.messages.send(player, "config.needs-operator")
             return then()
         }
-        if (write(player, config) { values.forEach { (key, value) -> set(key, value) } }) then()
-    }
-
-    private fun write(player: Player, file: YamlFile, change: YamlFile.() -> Unit): Boolean = runCatching {
-        // What was edited by hand since the last reload is not overwritten.
-        file.reload()
-        file.change()
-        file.save()
-        reload()
-    }.fold(
-        {
-            auth.messages.send(player, "config.saved")
-            true
-        },
-        {
-            auth.plugin.logger.log(Level.WARNING, "Could not save what ${player.name} changed", it)
-            auth.messages.send(player, "error.failed")
-            false
-        },
-    )
-
-    fun openTexts(player: Player) {
-        if (!allowed(player)) return
-        val menu = menu(player, "panel.texts", rows = 3)
-        Messages.LANGUAGES.forEachIndexed { index, language ->
-            menu.set(12 + index * 2, item(player, Material.BOOK, text(player, "option.language.$language"))) { openTexts(player, language) }
-        }
-        menu.set(18, back(player)) { back(player) }
-        menu.open(player)
-    }
-
-    fun openTexts(player: Player, language: String) {
-        if (!allowed(player)) return
-        val menu = menu(player, "panel.texts", rows = 6)
-        val file = texts(language)
-        paginate(player, menu, Messages.KEYS.sorted().map { key ->
-            val current = file[key]?.toString().orEmpty()
-            val lore = listOf(line(shorten(current), NamedTextColor.WHITE), text(player, "config.click"))
-            item(player, Material.PAPER, line(key, NamedTextColor.YELLOW), lore) to { editText(player, language, key) }
-        })
-        menu.set(BACK, back(player)) { openTexts(player) }
-        menu.open(player)
-    }
-
-    private fun editText(player: Player, language: String, key: String) {
-        if (!allowed(player)) return
-        val old = texts(language)[key]?.toString().orEmpty()
-        val field = Field("value", Component.text(key), MAX_LENGTH, old)
-        ask(player, null, listOf(field), { latest().openTexts(player, language) }) { values ->
-            val typed = values.getValue("value")
-            // A clickable text runs commands as whoever clicks it.
-            if (!player.isOp && ("<click" in old.lowercase() || "<click" in typed.lowercase())) {
-                auth.messages.send(player, "config.needs-operator")
-            } else if (typed.isNotBlank() && allowed(player)) {
-                write(player, texts(language)) { set(key, typed) }
-            }
-            latest().openTexts(player, language)
-        }
-    }
-
-    private fun texts(language: String): YamlFile =
-        requireModule<FilesModule>().yaml(auth.plugin.dataFolder, "lang/$language.yml").also { it.reload() }
-
-    private fun paginate(player: Player, menu: GameMenu, buttons: List<Pair<ItemStack, () -> Unit>>) {
-        menu.paginate(
-            buttons,
-            item(player, Material.ARROW, text(player, "admin.previous")),
-            item(player, Material.ARROW, text(player, "admin.next")),
-        )
-        menu.search(49, item(player, Material.COMPASS, text(player, "admin.search")), auth.messages.get("admin.search", player))
+        if (auth.save(player, config, reload) { values.forEach { (key, value) -> set(key, value) } }) then()
     }
 
     // Checked on every click: the permission may be gone since the menu was opened.
@@ -320,15 +248,15 @@ class ConfigMenus(
         .also { if (!it) auth.messages.send(player, "error.no-permission") }
 
     /** A dialog of [fields], explaining the setting [key] if it is about one. Closing it goes back with [cancelled]. */
-    private fun ask(player: Player, key: String?, fields: List<Field>, cancelled: () -> Unit, then: (Map<String, String>) -> Unit) {
+    private fun ask(player: Player, key: String, fields: List<Field>, cancelled: () -> Unit, then: (Map<String, String>) -> Unit) {
         // A dialog would be left under their inventory.
         auth.platform.runFor(player) {
             player.closeInventory()
             auth.platform.form(
                 player,
-                text(player, if (key == null) "panel.texts" else "setting-name.$key"),
+                text(player, "setting-name.$key"),
                 fields,
-                body = key?.let { text(player, "setting-help.$it") },
+                body = text(player, "setting-help.$key"),
                 submit = text(player, "button.save"),
                 cancel = text(player, "menu.cancel"),
                 onCancel = cancelled,
@@ -360,7 +288,6 @@ class ConfigMenus(
     ) = auth.menuItem(viewer, material, name, lore, current)
 
     private companion object {
-        const val BACK = 51
         const val SHOWN = 60
         const val SHOWN_LINES = 45
         const val HIDDEN = "••••"
