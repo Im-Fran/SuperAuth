@@ -108,7 +108,7 @@ class ConfigMenus(
             }
             is Control.Choice -> {
                 val chosen = config[control.key]?.toString().orEmpty().lowercase()
-                menu.set(control.label, setting(control.key, Material.OAK_HANGING_SIGN, emptyList(), emptyList()))
+                menu.set(control.label, setting(control.key, Material.BOOK, emptyList(), emptyList()))
                 control.options.forEach { option ->
                     val key = optionKey(control.key, option.value)
                     val name = text(player, key)
@@ -132,7 +132,7 @@ class ConfigMenus(
                 val on = config.getStringList(control.key).map { it.lowercase() }
                 // What is in the list is stopped: a thing done before logging in, or a kind of address.
                 val address = control.key.startsWith("antivpn.")
-                menu.set(control.label, setting(control.key, Material.OAK_HANGING_SIGN, emptyList(), emptyList()))
+                menu.set(control.label, setting(control.key, Material.BOOK, emptyList(), emptyList()))
                 control.options.forEach { option ->
                     val set = option.value in on
                     val key = optionKey(control.key, option.value)

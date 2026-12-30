@@ -32,7 +32,7 @@ class AdminMenus(
             button(11, AdminAction.LOBBY, Material.RESPAWN_ANCHOR, "config.lobby", "about.config-lobby") { accounts.openSpawn(player) }
         }
         button(12, AdminAction.CONFIG, Material.WRITABLE_BOOK, "panel.texts", "about.panel-texts") { texts.open(player) }
-        button(14, AdminAction.SCRIPTS, Material.COMMAND_BLOCK, "panel.scripts", "about.panel-scripts") { scripts.open(player) }
+        button(14, AdminAction.SCRIPTS, Material.REPEATER, "panel.scripts", "about.panel-scripts") { scripts.open(player) }
         button(15, AdminAction.ATTACK, Material.SHIELD, "panel.attack", "about.panel-attack") { openAttack(player) }
         button(16, AdminAction.RELOAD, Material.CLOCK, "panel.reload", "about.panel-reload") {
             menu.close(player)

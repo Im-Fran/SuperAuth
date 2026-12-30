@@ -26,4 +26,11 @@ class MenuTextsTest {
             assertEquals(emptyList(), (asked - texts.keys).filterNot { it.endsWith("-") }.sorted(), "$language")
         }
     }
+
+    // The client warns operators that such an item "might lead to command execution".
+    @Test
+    fun `uses no icon the client warns about`() {
+        val warned = Regex("""Material\.([A-Z_]*(?:COMMAND_BLOCK|_SIGN|LECTERN|SPAWNER|JIGSAW|STRUCTURE_BLOCK|TEST_BLOCK))\b""")
+        assertEquals(emptyList(), warned.findAll(written).map { it.groupValues[1] }.toList())
+    }
 }

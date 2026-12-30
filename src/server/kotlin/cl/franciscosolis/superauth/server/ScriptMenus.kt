@@ -127,10 +127,10 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
 
         fun add(line: String) = update { it.copy(actions = it.actions + line) }
         listOf(
-            Triple(36, Material.OAK_SIGN, "msg"),
+            Triple(36, Material.FEATHER, "msg"),
             Triple(40, Material.COMPASS, "server"),
             Triple(42, Material.SAND, "wait"),
-            Triple(44, Material.COMMAND_BLOCK, "other"),
+            Triple(44, Material.COMPARATOR, "other"),
         ).forEach { (slot, material, type) ->
             set(slot, button(player, material, text(player, "scripts.add-$type"), "about.add-$type", "add")) {
                 val start = if (type == "other") "" else "$type "

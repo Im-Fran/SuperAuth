@@ -42,7 +42,7 @@ class AccountMenus(
                 }
             }
             if (admin.available(player)) {
-                val button = item(player, Material.COMMAND_BLOCK, "account.admin", "about.account-admin", "open")
+                val button = item(player, Material.NETHER_STAR, "account.admin", "about.account-admin", "open")
                 menu.set(ADMIN, button) { admin.open(player) }
             }
             menu.open(player)

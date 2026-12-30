@@ -117,7 +117,7 @@ val TEXT_CATEGORIES: List<TextCategory> = listOf(
                 ),
             ),
             TextRow(
-                Material.COMMAND_BLOCK,
+                Material.NETHER_STAR,
                 listOf(
                     "error.no-permission", "error.no-account", "error.protected",
                     "error.not-online",
@@ -143,7 +143,7 @@ val TEXT_CATEGORIES: List<TextCategory> = listOf(
                 ),
             ),
             TextRow(
-                Material.COMMAND_BLOCK,
+                Material.NETHER_STAR,
                 listOf(
                     "kick.password-changed", "kick.unregistered", "kick.premium-verify",
                     "kick.premium-mismatch", "kick.cracked",
@@ -203,7 +203,7 @@ val TEXT_CATEGORIES: List<TextCategory> = listOf(
                 ),
             ),
             TextRow(
-                Material.OAK_SIGN,
+                Material.FEATHER,
                 listOf(
                     "lobby.name-island", "lobby.name-sanctuary", "lobby.name-crystal",
                 ),

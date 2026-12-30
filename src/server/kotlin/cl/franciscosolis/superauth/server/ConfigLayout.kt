@@ -50,7 +50,7 @@ val CONFIG_SECTIONS: List<Section> = listOf(
                 listOf(
                     Option(12, "dialog", Material.WRITABLE_BOOK),
                     Option(13, "gui", Material.CHEST),
-                    Option(14, "commands", Material.OAK_SIGN),
+                    Option(14, "commands", Material.FEATHER),
                 ),
             ),
             Control.Choice(
@@ -128,14 +128,14 @@ val CONFIG_SECTIONS: List<Section> = listOf(
         ),
     ),
     Section(
-        "commands", 16, Material.OAK_SIGN, 3,
+        "commands", 16, Material.PAPER, 3,
         listOf(
             Control.Command(10, "register", Material.WRITABLE_BOOK),
             Control.Command(11, "login", Material.TRIPWIRE_HOOK),
             Control.Command(12, "changepassword", Material.NAME_TAG),
             Control.Command(13, "pin", Material.STONE_BUTTON),
             Control.Command(14, "captcha", Material.FILLED_MAP),
-            Control.Command(15, "superauth", Material.COMMAND_BLOCK),
+            Control.Command(15, "superauth", Material.NETHER_STAR),
         ),
     ),
     Section(
