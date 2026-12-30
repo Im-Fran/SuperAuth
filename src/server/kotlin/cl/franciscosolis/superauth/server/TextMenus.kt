@@ -33,9 +33,12 @@ class TextMenus(
         val menu = menu(player, "panel.texts", 3)
         Messages.LANGUAGES.forEachIndexed { index, language ->
             val name = text(player, "option.language.$language")
-            menu.set(12 + index * 2, item(player, Material.BOOK, name)) { open(player, language) }
+            val about = auth.about(player, "about.texts-language", mapOf("value" to plain(name)))
+            menu.set(12 + index * 2, item(player, Material.BOOK, name, about, listOf(auth.hint(player, "click", "open")))) {
+                open(player, language)
+            }
         }
-        menu.set(18, arrow(player)) { back(player) }
+        menu.set(18, auth.backItem(player)) { back(player) }
         menu.open(player)
     }
 
@@ -45,11 +48,14 @@ class TextMenus(
         val menu = menu(player, "panel.texts", 4)
         TEXT_CATEGORIES.forEach { category ->
             val count = auth.messages.get("editor.count", player, mapOf("value" to "${category.keys(Messages.KEYS).size}"))
-            menu.set(category.slot, item(player, category.icon, text(player, "editor.category-${category.id}"), listOf(count))) {
+            val name = text(player, "editor.category-${category.id}")
+            val about = auth.about(player, "editor.about-${category.id}")
+            val button = item(player, category.icon, name, about, listOf(auth.hint(player, "click", "open")), listOf(count))
+            menu.set(category.slot, button) {
                 open(player, language, category)
             }
         }
-        menu.set(27, arrow(player)) { open(player) }
+        menu.set(27, auth.backItem(player)) { open(player) }
         menu.open(player)
     }
 
@@ -61,11 +67,9 @@ class TextMenus(
         fun button(key: String, icon: Material): Pair<ItemStack, (ClickType) -> Unit> {
             val current = file[key]?.toString().orEmpty()
             val name = name(player, key, current)
-            // A name that already says it all is not said twice.
-            val said = if (plain(name) == plain(Messages.parse(current))) emptyList() else preview(current)
-            val lore = said + variables(player, current) +
-                listOf(text(player, "editor.click"), text(player, "editor.restore-hint"))
-            return item(player, icon, name, lore) to { click ->
+            val about = auth.about(player, "about.text") + preview(current) + variables(player, current)
+            val clicks = listOf(auth.hint(player, "left", "edit"), auth.hint(player, "right", "restore"))
+            return item(player, icon, name, about, clicks) to { click ->
                 if (click.isRightClick) {
                     restore(player, language, category, key, menu.page)
                 } else {
@@ -75,9 +79,10 @@ class TextMenus(
         }
         if (category.rows.isEmpty()) {
             val buttons = category.keys(Messages.KEYS).map { button(it, Material.PAPER) }
-            menu.paginate(buttons, item(player, Material.ARROW, text(player, "admin.previous")), item(player, Material.ARROW, text(player, "admin.next")))
-            menu.search(49, item(player, Material.COMPASS, text(player, "admin.search")), auth.messages.get("admin.search", player))
-            menu.set(51, arrow(player)) { open(player, language) }
+            val (previous, next) = auth.pageItems(player)
+            menu.paginate(buttons, previous, next)
+            menu.search(49, auth.searchItem(player), auth.messages.get("admin.search", player))
+            menu.set(51, auth.backItem(player)) { open(player, language) }
             menu.page = page
         } else {
             category.rows.forEachIndexed { row, texts ->
@@ -86,7 +91,7 @@ class TextMenus(
                     menu.set(row * 9 + column, item, click)
                 }
             }
-            menu.set((rows - 1) * 9, arrow(player)) { open(player, language) }
+            menu.set((rows - 1) * 9, auth.backItem(player)) { open(player, language) }
         }
         menu.open(player)
     }
@@ -120,7 +125,7 @@ class TextMenus(
         val old = file(language)[key]?.toString().orEmpty()
         val original = original(language, key) ?: return
         if (old == original) return auth.messages.send(player, "editor.already-original")
-        val detail = item(player, Material.PAPER, name(player, key, original), preview(original))
+        val detail = item(player, Material.PAPER, name(player, key, original), auth.about(player, "about.text") + preview(original))
         val title = auth.messages.get("editor.confirm-restore", player)
         auth.confirm(player, title, text(player, "editor.restore"), { open(player, language, category, page) }, detail) {
             save(player, language, key, old, original)
@@ -146,14 +151,12 @@ class TextMenus(
 
     /** Where the text of [key] is read, or else how it begins. */
     private fun name(viewer: Player, key: String, current: String): Component {
-        val spanish = auth.platform.locale(viewer)?.language == "es"
+        val spanish = auth.messages.locale(viewer).language == "es"
         val written = TEXT_NAMES[key]?.let { if (spanish) it.second else it.first }
         val name = when {
             written != null -> written
             // A description says little alone: the setting it is of does.
-            key.startsWith("setting-help.") -> plain(
-                auth.messages.get("editor.description", viewer, mapOf("value" to plain(text(viewer, "setting-name.${key.substringAfter('.')}")))),
-            )
+            key.startsWith("setting-help.") -> plain(text(viewer, "setting-name.${key.substringAfter('.')}")) + " (?)"
             else -> shorten(plain(Messages.parse(current)))
         }
         return Component.text(name, NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false)
@@ -189,10 +192,14 @@ class TextMenus(
     private fun text(viewer: Player, key: String): Component =
         auth.messages.get(key, viewer).decoration(TextDecoration.ITALIC, false)
 
-    private fun arrow(player: Player) = item(player, Material.ARROW, text(player, "admin.back"))
-
-    private fun item(viewer: Player, material: Material, name: Component, lore: List<Component> = emptyList()) =
-        auth.menuItem(viewer, material, name, lore)
+    private fun item(
+        viewer: Player,
+        material: Material,
+        name: Component,
+        about: List<Component>,
+        clicks: List<Component> = emptyList(),
+        state: List<Component> = emptyList(),
+    ) = auth.menuItem(viewer, material, name, about, clicks, state)
 
     private companion object {
         const val LINE = 45

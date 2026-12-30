@@ -10,7 +10,9 @@ import java.util.Locale
 /** `config.yml` of a proxy, read once. */
 class ProxySettings(config: YamlFile) {
 
-    val language: Locale = Locale.forLanguageTag(config.getString("language", "en")!!)
+    /** The language of everyone, or `null` to give each player that of their client. */
+    val language: Locale? = config.getString("language", "auto")!!
+        .takeUnless { it.equals("auto", ignoreCase = true) }?.let(Locale::forLanguageTag)
     /** The server players stay on until they authenticate. The proxy does not start without it. */
     val authServer: String? = config.getString("auth-server", "")!!.ifBlank { null }
     val requirePermission: Boolean = config.getBoolean("premium.require-permission", false)
@@ -18,7 +20,7 @@ class ProxySettings(config: YamlFile) {
 
     companion object {
         val DEFAULTS: Map<String, Any> = databaseDefaults("mysql") + ANTIVPN_DEFAULTS + ATTACK_DEFAULTS + mapOf(
-            "language" to "en",
+            "language" to "auto",
             "auth-server" to "",
             "premium.require-permission" to false,
         )

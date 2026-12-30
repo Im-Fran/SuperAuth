@@ -30,11 +30,6 @@ sealed interface Control {
         override val keys get() = listOf(key)
     }
 
-    /** A list of actions. */
-    data class Lines(val slot: Int, val key: String, val icon: Material) : Control {
-        override val keys get() = listOf(key)
-    }
-
     /** The name and the aliases of a command. */
     data class Command(val slot: Int, val id: String, val icon: Material) : Control {
         override val keys get() = listOf("commands.$id.name", "commands.$id.aliases")
@@ -58,7 +53,10 @@ val CONFIG_SECTIONS: List<Section> = listOf(
                     Option(14, "commands", Material.OAK_SIGN),
                 ),
             ),
-            Control.Choice("language", 22, listOf(Option(21, "en", Material.PAPER), Option(23, "es", Material.MAP))),
+            Control.Choice(
+                "language", 22,
+                listOf(Option(21, "auto", Material.ENDER_EYE), Option(23, "en", Material.PAPER), Option(24, "es", Material.MAP)),
+            ),
             Control.Number(29, "auth.max-seconds", Material.CLOCK, 15.0),
             Control.Number(30, "auth.reminder-seconds", Material.BELL),
             Control.Toggle(31, "titles.enabled", Material.NAME_TAG),
@@ -100,15 +98,6 @@ val CONFIG_SECTIONS: List<Section> = listOf(
             Control.Toggle(11, "captcha.enabled", Material.FILLED_MAP),
             Control.Number(13, "captcha.login-probability", Material.RABBIT_FOOT, 0.1),
             Control.Number(15, "captcha.attempts", Material.TARGET),
-        ),
-    ),
-    Section(
-        "actions", 13, Material.REPEATER, 3,
-        listOf(
-            Control.Lines(10, "actions.before-register", Material.OAK_DOOR),
-            Control.Lines(12, "actions.after-register", Material.EMERALD),
-            Control.Lines(14, "actions.before-login", Material.IRON_DOOR),
-            Control.Lines(16, "actions.after-login", Material.DIAMOND),
         ),
     ),
     Section(

@@ -12,7 +12,7 @@ import java.util.logging.Level
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-/** What the server owner hangs from authentication: events, titles and `actions.*`. */
+/** What the server owner hangs from authentication: events, titles and scripts. */
 class Extensions(private val auth: ServerAuth) {
 
     private val origin = originKey(auth.plugin)
@@ -25,15 +25,13 @@ class Extensions(private val auth: ServerAuth) {
     }
 
     /** [player] just arrived. */
-    fun before(player: Player, registered: Boolean) {
-        val actions = if (registered) auth.settings.actions.beforeLogin else auth.settings.actions.beforeRegister
-        // A wait may outlast the authentication: what is left would undo the after actions.
-        start(player, Phase.BEFORE, registered, actions, stillValid = { !auth.state.isAuthenticated(player.uniqueId) })
-    }
+    fun before(player: Player, registered: Boolean) =
+        // A wait may outlast the authentication: what is left would undo what runs after it.
+        start(player, Phase.BEFORE, registered, stillValid = { !auth.state.isAuthenticated(player.uniqueId) })
 
     /** [player] is being asked to authenticate. */
     fun during(player: Player, registered: Boolean) =
-        start(player, Phase.DURING, registered, emptyList(), stillValid = { !auth.state.isAuthenticated(player.uniqueId) })
+        start(player, Phase.DURING, registered, stillValid = { !auth.state.isAuthenticated(player.uniqueId) })
 
     /** [player] just got in; `null` [reason] means they registered. */
     fun after(player: Player, reason: LoginReason?) {
@@ -42,8 +40,7 @@ class Extensions(private val auth: ServerAuth) {
             val key = if (reason == null) "title.register" else "title.login"
             auth.platform.title(player, auth.messages.get(key, player), auth.messages.get("$key-sub", player))
         }
-        val actions = if (reason == null) auth.settings.actions.afterRegister else auth.settings.actions.afterLogin
-        start(player, Phase.AFTER, reason != null, actions, { auth.state.isAuthenticated(player.uniqueId) }) {
+        start(player, Phase.AFTER, reason != null, { auth.state.isAuthenticated(player.uniqueId) }) {
             // Not asked to go back: that place is stale by the next time.
             player.persistentDataContainer.remove(origin)
         }
@@ -60,12 +57,11 @@ class Extensions(private val auth: ServerAuth) {
         player: Player,
         phase: Phase,
         registered: Boolean,
-        configured: List<Action>,
         stillValid: () -> Boolean,
         done: () -> Unit = {},
     ) {
         val (repeating, once) = matching(player, phase, registered).partition { it.every > 0 }
-        run(player, configured + once.flatMap(::parse), stillValid, done)
+        run(player, once.flatMap(::parse), stillValid, done)
         repeating.forEach { repeat(player, it.name, phase, stillValid) }
     }
 

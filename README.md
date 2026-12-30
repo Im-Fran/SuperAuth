@@ -31,7 +31,7 @@ It is written in Kotlin on top of [SimpleCoreAPI](https://github.com/Im-Fran/Sim
 - **AntiVPN** that rejects Tor, proxies and VPNs
 - **Under attack mode** with a queue, playtime requirement and per IP range limits
 - **Auth worlds:** a separate place to log in, with the inventory set aside meanwhile
-- **Actions, scripts, titles, PlaceholderAPI and events** to hang your own logic from authentication
+- **Scripts, titles, PlaceholderAPI and events** to hang your own logic from authentication
 - **In-game administration:** users, configuration, texts and scripts
 - **SQLite, MySQL or MariaDB**, with migration between them
 - English and Spanish
@@ -46,7 +46,7 @@ There is one jar per server type. Both share the same code, database and configu
 |---|:---:|:---:|
 | Accounts, captcha, dialog, PIN, commands, sessions | ✅ | ✅ |
 | Menus, configuration and script editors | ✅ | ✅ |
-| Auth worlds, actions, scripts, events, PlaceholderAPI | ✅ | ✅ |
+| Auth worlds, scripts, events, PlaceholderAPI | ✅ | ✅ |
 | AntiVPN and under attack mode | ✅ | ✅ |
 | Premium mode behind a proxy | ✅ | ✅ |
 | Premium mode **without** a proxy | ✅ | ❌ Paper only |
@@ -148,7 +148,7 @@ Proxy configuration (`config.yml`):
 | Key | Default | |
 |---|---|---|
 | `database.*` | `mysql` | The same database as the servers |
-| `language` | `en` | |
+| `language` | `auto` | As on the servers |
 | `auth-server` | empty | Mandatory: the server where they log in |
 | `database.ssl-mode` | empty | See [Remote database](#remote-database) |
 | `premium.require-permission` | `false` | With `true`, `superauth.premium` / `superauth.cracked` are needed |
@@ -199,9 +199,9 @@ With a proxy, the kicks of `unregister`, `setpassword`, `premium` and `cracked` 
 
 In `/superauth`, the **Administration** button opens a menu with users, configuration, texts, scripts, under attack mode and reload; each entry asks for its permission.
 
-- **Configuration** (`superauth.admin.config`): a menu per section (login, security, captcha, actions, under attack, AntiVPN, commands and database), plus the place to log in. Settings have a name and a description instead of their key: switches turn with a click, choices are all in sight, and numbers go up with a left click and down with a right one (shift to type them). Each change is saved and applied right away; `database.*` applies on restart.
+- **Configuration** (`superauth.admin.config`): a menu per section (login, security, captcha, under attack, AntiVPN, commands and database), plus the place to log in. Settings have a name and a description instead of their key: switches turn with a click, choices are all in sight, and numbers go up with a left click and down with a right one (shift to type them). Each change is saved and applied right away; `database.*` applies on restart.
 - **Texts** (same permission): those of `lang/es.yml` and `lang/en.yml`, by category. Each one is named after where it is read and shows how it looks, in color; left click changes it and right click brings back the original.
-- Without being an operator, the permission only covers `language`, `titles.enabled`, `tab.show-heads`, `auth.reminder-seconds`, the texts and actions that do not run commands. Everything else needs OP.
+- Without being an operator, the permission only covers `language`, `titles.enabled`, `tab.show-heads`, `auth.reminder-seconds`, the texts. Everything else needs OP.
 - With a proxy, only the configuration of this server is edited from here, not the proxy's.
 
 ---
@@ -212,7 +212,7 @@ In `/superauth`, the **Administration** button opens a menu with users, configur
 
 | Key | Default | |
 |---|---|---|
-| `language` | `en` | Language when the player's is unknown (`en`, `es`) |
+| `language` | `auto` | `auto` follows each player's game; `en` or `es` sets one for everyone |
 | `database.type` | `sqlite` | `mysql` to share accounts between servers |
 | `auth.method` | `dialog` | `dialog`, `gui` or `commands` |
 | `premium.autologin` | `false` | No password for verified premium accounts |
@@ -240,34 +240,7 @@ If MySQL or MariaDB is on another machine (or another container), TLS with a ver
 
 ## 🧱 Extending
 
-### Actions, titles, placeholders and events
-
-In `config.yml`, each list runs in order:
-
-```yaml
-actions:
-  before-register:        # when asked to register
-    - "teleport world 0 64 0"
-    - "msg <green>Hello {player}"
-  before-login: []
-  after-register:         # on getting in just registered
-    - "console give {player} bread 8"
-  after-login:            # on getting in with an account (password, session, premium or forcelogin)
-    - "wait 1"
-    - "lastlocation"
-```
-
-| Action | What it does |
-|---|---|
-| `msg <text>` | Message in MiniMessage format |
-| `cmd <command>` / `console <command>` | Run by the player / the console |
-| `teleport <world> <x> <y> <z> [yaw pitch]` | Teleports |
-| `lastlocation` | Goes back to where they were before the first `teleport` while not logged in |
-| `server <name>` | Sends them to another server of the proxy |
-| `wait <seconds>` | Waits before the next one |
-| `resourcepack <url> [sha1]` | Offers a resource pack |
-
-Variables: `{player}`, `{world}`, `{x}`, `{y}`, `{z}`, `{yaw}`, `{pitch}` and PlaceholderAPI placeholders. In `console`, if a value is not a single word (letters, numbers, `_ . : -`), the action does not run.
+### Titles, placeholders and events
 
 **Titles:** a title is shown on getting in (`titles.enabled`, `title.*` texts in `lang/`).
 
@@ -289,7 +262,19 @@ actions:
   - "msg <yellow>Log in to play"
 ```
 
-The actions are those of `actions.*` (above), which keep working and run first. For clickable messages use MiniMessage tags: `msg <click:run_command:'/spawn'>Go to spawn</click>`. Before logging in, `server` only works for going to the authentication server, and buttons only for authentication commands.
+A new server comes with ten examples, all turned off, covering every phase for everyone, for who registers and for who logs in. Their messages are samples in English: edit them before turning one on.
+
+| Action | What it does |
+|---|---|
+| `msg <text>` | Message in MiniMessage format |
+| `cmd <command>` / `console <command>` | Run by the player / the console |
+| `teleport <world> <x> <y> <z> [yaw pitch]` | Teleports |
+| `lastlocation` | Goes back to where they were before the first `teleport` while not logged in |
+| `server <name>` | Sends them to another server of the proxy |
+| `wait <seconds>` | Waits before the next one |
+| `resourcepack <url> [sha1]` | Offers a resource pack |
+
+Variables: `{player}`, `{world}`, `{x}`, `{y}`, `{z}`, `{yaw}`, `{pitch}` and PlaceholderAPI placeholders. In `console`, if a value is not a single word (letters, numbers, `_ . : -`), the action does not run. For clickable messages use MiniMessage tags: `msg <click:run_command:'/spawn'>Go to spawn</click>`. Before logging in, `server` only works for going to the authentication server, and buttons only for authentication commands.
 
 **Only an operator (or whoever edits the files) can create, change, try or delete a script with `cmd`, `console` or `<click`**: otherwise the permission to edit scripts would be worth as much as the console.
 

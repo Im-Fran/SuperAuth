@@ -25,10 +25,8 @@ class ScriptStoreTest {
         Script(name, Phase.DURING, When.LOGIN, "vip.join", 15, true, actions.toList())
 
     @Test
-    fun `leaves a disabled example the first time`() {
-        val example = store().all().single()
-        assertEquals("welcome", example.name)
-        assertFalse(example.enabled)
+    fun `leaves disabled examples the first time`() {
+        assertEquals(EXAMPLE_SCRIPTS.sortedBy { it.name }, store().all())
         assertEquals(emptyList(), warnings)
     }
 

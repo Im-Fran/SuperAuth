@@ -4,6 +4,7 @@ import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -28,15 +29,18 @@ class ConfigMenus(
         if (!allowed(player)) return
         val menu = menu(player, "panel.config", rows = 3)
         if (actions.has(player, AdminAction.LOBBY)) {
-            menu.set(22, item(player, Material.RESPAWN_ANCHOR, text(player, "config.lobby"))) { lobby(player) }
+            val name = text(player, "config.lobby")
+            val about = auth.about(player, "about.config-lobby")
+            menu.set(22, item(player, Material.RESPAWN_ANCHOR, name, about, listOf(auth.hint(player, "click", "open")))) { lobby(player) }
         }
         CONFIG_SECTIONS.forEach { section ->
-            val lore = listOf(text(player, "config.about-${section.id}"))
-            menu.set(section.slot, item(player, section.icon, text(player, "config.category-${section.id}"), lore)) {
+            val name = text(player, "config.category-${section.id}")
+            val about = auth.about(player, "config.about-${section.id}")
+            menu.set(section.slot, item(player, section.icon, name, about, listOf(auth.hint(player, "click", "open")))) {
                 open(player, section.id)
             }
         }
-        menu.set(18, back(player)) { back(player) }
+        menu.set(18, auth.backItem(player)) { back(player) }
         menu.open(player)
     }
 
@@ -46,72 +50,78 @@ class ConfigMenus(
         val section = CONFIG_SECTIONS.first { it.id == id }
         val menu = menu(player, "config.category-$id", section.rows)
         section.controls.forEach { draw(player, menu, section, it) }
-        menu.set((section.rows - 1) * 9, back(player)) { open(player) }
+        menu.set((section.rows - 1) * 9, auth.backItem(player)) { open(player) }
         menu.open(player)
     }
 
     private fun draw(player: Player, menu: GameMenu, section: Section, control: Control) {
         fun again() = latest().open(player, section.id)
         fun change(key: String, value: Any) = save(player, mapOf(key to value), ::again)
-        /** The name of a setting, what it holds, what it is for, and [how] to change it. */
-        fun setting(key: String, icon: Material, value: Component?, how: String, on: Boolean = false): ItemStack {
-            val lore = buildList {
-                value?.let { add(it) }
-                add(text(player, "setting-help.$key"))
-                if (key.startsWith("database.")) add(text(player, "config.restart"))
-                add(text(player, if (player.isOp || !operatorOnly(key)) how else "config.operator-only"))
-            }
-            return item(player, icon, text(player, "setting-name.$key"), lore).glint(on)
+        /** What [clicks] do, or that they are not for this player. */
+        fun allowedTo(key: String, clicks: List<Component>) =
+            if (player.isOp || !operatorOnly(key)) clicks else listOf(text(player, "config.operator-only"))
+        /** A setting: its name, what it is for, what it holds and what the mouse does. */
+        fun setting(key: String, icon: Material, state: List<Component>, clicks: List<Component>): ItemStack {
+            val restart = if (key.startsWith("database.")) listOf(text(player, "config.restart")) else emptyList()
+            return item(
+                player, icon, text(player, "setting-name.$key"),
+                auth.about(player, "setting-help.$key"), allowedTo(key, clicks), state + restart,
+            )
         }
         when (control) {
             is Control.Toggle -> {
                 val on = config[control.key] == true
                 val state = text(player, if (on) "config.on" else "config.off")
-                menu.set(control.slot, setting(control.key, control.icon, state, "config.click-toggle", on)) {
+                val click = auth.hint(player, "click", if (on) "turn-off" else "turn-on")
+                menu.set(control.slot, setting(control.key, control.icon, listOf(state), listOf(click)).glint(on)) {
                     change(control.key, !on)
                 }
             }
             is Control.Number -> {
                 val value = config[control.key] as? kotlin.Number ?: Settings.DEFAULTS[control.key] as kotlin.Number
-                val step = if (value is Double || Settings.DEFAULTS[control.key] is Double) "${control.step}" else "${control.step.toInt()}"
-                val shown = auth.messages.get("config.value", player, mapOf("value" to "$value"))
-                val how = auth.messages.get("config.click-number", player, mapOf("step" to step))
-                val lore = listOf(
-                    shown,
-                    text(player, "setting-help.${control.key}"),
-                    rangeOf(control.key).let { (min, max) ->
-                        auth.messages.get("config.range", player, mapOf("min" to min, "max" to max))
-                    },
-                    if (player.isOp || !operatorOnly(control.key)) how else text(player, "config.operator-only"),
+                val (min, max) = rangeOf(control.key)
+                val state = listOf(
+                    auth.messages.get("config.value", player, mapOf("value" to "$value")),
+                    auth.messages.get("config.range", player, mapOf("min" to min, "max" to max)),
                 )
-                menu.set(control.slot, item(player, control.icon, text(player, "setting-name.${control.key}"), lore)) { click ->
+                fun next(delta: Double) = stepSetting(control.key, value, delta) { config[it] }
+                val clicks = listOfNotNull(
+                    next(control.step)?.let { auth.hint(player, "left", "set", mapOf("value" to "$it")) },
+                    next(-control.step)?.let { auth.hint(player, "right", "set", mapOf("value" to "$it")) },
+                    auth.hint(player, "shift", "type"),
+                )
+                menu.set(control.slot, setting(control.key, control.icon, state, clicks)) { click ->
                     if (click.isShiftClick) {
                         type(player, section, control.key, "$value")
                     } else {
-                        val delta = if (click.isRightClick) -control.step else control.step
-                        val next = stepSetting(control.key, value, delta) { config[it] }
-                        if (next == null) auth.messages.send(player, "config.limit") else change(control.key, next)
+                        val to = next(if (click.isRightClick) -control.step else control.step)
+                        if (to == null) auth.messages.send(player, "config.limit") else change(control.key, to)
                     }
                 }
             }
             is Control.Input -> {
                 val value = if (control.secret) HIDDEN else shorten(config[control.key].toString())
-                menu.set(control.slot, setting(control.key, control.icon, line(value, NamedTextColor.WHITE), "config.click")) {
+                val click = auth.hint(player, "click", "edit")
+                menu.set(control.slot, setting(control.key, control.icon, listOf(line(value, NamedTextColor.WHITE)), listOf(click))) {
                     type(player, section, control.key, if (control.secret) "" else config[control.key].toString())
                 }
             }
             is Control.Choice -> {
                 val chosen = config[control.key]?.toString().orEmpty().lowercase()
-                menu.set(control.label, setting(control.key, Material.OAK_HANGING_SIGN, null, "config.pick"))
+                menu.set(control.label, setting(control.key, Material.OAK_HANGING_SIGN, emptyList(), emptyList()))
                 control.options.forEach { option ->
-                    val name = text(player, optionKey(control.key, option.value))
-                    menu.set(option.slot, item(player, option.icon, name, current = option.value == chosen)) {
+                    val key = optionKey(control.key, option.value)
+                    val name = text(player, key)
+                    val click = auth.hint(player, "click", "choose", mapOf("value" to plain(name)))
+                    val clicks = if (option.value == chosen) emptyList() else allowedTo(control.key, listOf(click))
+                    val about = auth.about(player, "option-help." + key.removePrefix("option."))
+                    menu.set(option.slot, item(player, option.icon, name, about, clicks, current = option.value == chosen)) {
                         if (option.value == chosen) return@set
                         if (control.key != "database.type") return@set change(control.key, option.value)
                         val title = auth.messages.get("config.confirm-database", player)
-                        val detail = item(player, option.icon, name, listOf(
-                            auth.messages.get("config.migrate-first", player, mapOf("command" to auth.settings.admin.name)),
-                        ))
+                        val command = mapOf("command" to auth.settings.admin.name)
+                        val migrate = auth.messages.get("config.migrate-first", player, command)
+                        val detail = item(player, option.icon, name, emptyList(), state = listOf(migrate))
                         auth.confirm(player, title, text(player, "config.switch"), { open(player, section.id) }, detail) {
                             change(control.key, option.value)
                         }
@@ -120,20 +130,25 @@ class ConfigMenus(
             }
             is Control.Flags -> {
                 val on = config.getStringList(control.key).map { it.lowercase() }
-                menu.set(control.label, setting(control.key, Material.OAK_HANGING_SIGN, null, "config.click-toggle"))
+                // What is in the list is stopped: a thing done before logging in, or a kind of address.
+                val address = control.key.startsWith("antivpn.")
+                menu.set(control.label, setting(control.key, Material.OAK_HANGING_SIGN, emptyList(), emptyList()))
                 control.options.forEach { option ->
                     val set = option.value in on
-                    val name = text(player, optionKey(control.key, option.value))
-                    val state = text(player, if (set) "config.blocked" else "config.allowed")
-                    menu.set(option.slot, item(player, option.icon, name, listOf(state)).glint(set)) {
+                    val key = optionKey(control.key, option.value)
+                    val state = when {
+                        address -> if (set) "config.refused" else "config.accepted"
+                        else -> if (set) "config.blocked" else "config.allowed"
+                    }
+                    val click = auth.hint(player, "click", if (set) "allow" else "block")
+                    val about = auth.about(player, "option-help." + key.removePrefix("option."))
+                    val button = item(
+                        player, option.icon, text(player, key), about,
+                        allowedTo(control.key, listOf(click)), listOf(text(player, state)),
+                    )
+                    menu.set(option.slot, button.glint(set)) {
                         change(control.key, if (set) on - option.value else on + option.value)
                     }
-                }
-            }
-            is Control.Lines -> {
-                val count = auth.messages.get("config.count", player, mapOf("value" to "${config.getStringList(control.key).size}"))
-                menu.set(control.slot, setting(control.key, control.icon, count, "config.click-open")) {
-                    openActions(player, section.id, control.key)
                 }
             }
             is Control.Command -> {
@@ -141,12 +156,15 @@ class ConfigMenus(
                 val aliases = config.getStringList("commands.${control.id}.aliases")
                 val shown = (listOf(name) + aliases).joinToString(", ") { "/$it" }
                 val key = "commands.${control.id}"
-                menu.set(control.slot, setting(key, control.icon, line(shown, NamedTextColor.WHITE), "config.click")) {
+                val click = auth.hint(player, "click", "edit")
+                menu.set(control.slot, setting(key, control.icon, listOf(line(shown, NamedTextColor.WHITE)), listOf(click))) {
                     editCommand(player, section, control.id)
                 }
             }
         }
     }
+
+    private fun plain(component: Component): String = PlainTextComponentSerializer.plainText().serialize(component)
 
     /** For what is on: it shines, and its lore already says so. */
     private fun ItemStack.glint(on: Boolean) = apply { if (on) editItem { it.setEnchantmentGlintOverride(true) } }
@@ -185,50 +203,6 @@ class ConfigMenus(
                 open(player, section.id)
             } else {
                 save(player, mapOf(name to newName, aliases to newAliases)) { latest().open(player, section.id) }
-            }
-        }
-    }
-
-    fun openActions(player: Player, section: String, key: String) {
-        if (!allowed(player)) return
-        val menu = menu(player, "setting-name.$key", rows = 6)
-        val lines = config.getStringList(key)
-        fun again() = latest().openActions(player, section, key)
-        fun update(to: List<String>) = save(player, mapOf(key to to), ::again)
-        lines.take(SHOWN_LINES).forEachIndexed { index, action ->
-            val lore = listOf(text(player, "config.list-help"))
-            menu.set(index, item(player, Material.PAPER, line(action, NamedTextColor.WHITE), lore)) { click ->
-                if (click.isShiftClick) {
-                    val title = auth.messages.get("config.confirm-remove", player)
-                    val shown = item(player, Material.PAPER, line(action, NamedTextColor.WHITE))
-                    auth.confirm(player, title, text(player, "config.remove"), { openActions(player, section, key) }, shown) {
-                        update(lines.filterIndexed { i, _ -> i != index })
-                    }
-                } else {
-                    askAction(player, section, key, action) { new -> update(lines.mapIndexed { i, old -> if (i == index) new else old }) }
-                }
-            }
-        }
-        if (lines.size > SHOWN_LINES) {
-            val more = auth.messages.get("menu.more", player, mapOf("value" to "${lines.size - SHOWN_LINES}"))
-            menu.set(47, item(player, Material.BOOK, more))
-        }
-        menu.set(49, item(player, Material.EMERALD, text(player, "config.add"))) {
-            askAction(player, section, key, "") { update(lines + it) }
-        }
-        menu.set(45, back(player)) { open(player, section) }
-        menu.open(player)
-    }
-
-    private fun askAction(player: Player, section: String, key: String, initial: String, then: (String) -> Unit) {
-        val field = Field("value", text(player, "scripts.value"), MAX_LENGTH, initial)
-        ask(player, key, listOf(field), { latest().openActions(player, section, key) }) { typed ->
-            val action = typed.getValue("value")
-            if (parseAction(action) == null) {
-                auth.messages.send(player, "scripts.invalid-line")
-                openActions(player, section, key)
-            } else {
-                then(action.trim())
             }
         }
     }
@@ -277,19 +251,18 @@ class ConfigMenus(
 
     private fun shorten(value: String) = if (value.length <= SHOWN) value else value.take(SHOWN) + "…"
 
-    private fun back(player: Player) = item(player, Material.ARROW, text(player, "admin.back"))
-
     private fun item(
         viewer: Player,
         material: Material,
         name: Component,
-        lore: List<Component> = emptyList(),
+        about: List<Component>,
+        clicks: List<Component> = emptyList(),
+        state: List<Component> = emptyList(),
         current: Boolean = false,
-    ) = auth.menuItem(viewer, material, name, lore, current)
+    ) = auth.menuItem(viewer, material, name, about, clicks, state, current)
 
     private companion object {
         const val SHOWN = 60
-        const val SHOWN_LINES = 45
         const val HIDDEN = "••••"
         const val MAX_LENGTH = 1024
     }

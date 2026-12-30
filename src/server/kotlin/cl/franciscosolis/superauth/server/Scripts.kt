@@ -20,7 +20,7 @@ data class Script(
     /** Seconds until it runs again while the phase lasts, or `0` to run once. */
     val every: Int = 0,
     val enabled: Boolean = false,
-    /** Lines like those of `actions.*`. Those that are not actions are kept, and ignored. */
+    /** Lines of `type value`. Those that are not actions are kept, and ignored. */
     val actions: List<String> = emptyList(),
 ) {
     /** Runs commands, or has a button that makes whoever clicks it run one. */
@@ -42,10 +42,24 @@ private val SCRIPT_NAME = Regex("[a-z0-9_-]{1,32}")
 
 fun isScriptName(name: String): Boolean = SCRIPT_NAME.matches(name)
 
-private val EXAMPLE = Script(
-    name = "welcome",
-    phase = Phase.AFTER,
-    actions = listOf("wait 1", "msg <green>Welcome, {player}!"),
+/**
+ * What a new server finds in `scripts/`, all turned off: one for every phase and for whom, using
+ * every kind of action, to copy from.
+ */
+val EXAMPLE_SCRIPTS: List<Script> = listOf(
+    Script(
+        "arrive-welcome", Phase.BEFORE,
+        actions = listOf("msg <gray>Welcome, {player}!", "resourcepack https://example.com/pack.zip"),
+    ),
+    Script("arrive-new-player", Phase.BEFORE, When.REGISTER, actions = listOf("teleport world 0.5 64 0.5 0 0")),
+    Script("arrive-returning", Phase.BEFORE, When.LOGIN, actions = listOf("wait 1", "msg <gray>Good to see you again, {player}.")),
+    Script("waiting-reminder", Phase.DURING, every = 10, actions = listOf("msg <yellow>Log in to play")),
+    Script("waiting-new-player", Phase.DURING, When.REGISTER, actions = listOf("wait 3", "msg <aqua>Use a password you use nowhere else")),
+    Script("waiting-returning", Phase.DURING, When.LOGIN, every = 20, actions = listOf("msg <gray>Forgot your password? Ask a moderator")),
+    Script("joined-go-back", Phase.AFTER, actions = listOf("lastlocation")),
+    Script("joined-first-kit", Phase.AFTER, When.REGISTER, actions = listOf("console give {player} bread 8", "msg <green>Enjoy your starter kit")),
+    Script("joined-to-lobby", Phase.AFTER, When.LOGIN, actions = listOf("wait 1", "server lobby")),
+    Script("joined-vip-help", Phase.AFTER, permission = "superauth.example.vip", actions = listOf("cmd help")),
 )
 
 /** The scripts of [folder]. Only for the main thread. */
@@ -54,7 +68,7 @@ class ScriptStore(private val folder: File, private val warn: (String) -> Unit) 
     private val scripts = sortedMapOf<String, Script>()
 
     init {
-        if (!folder.exists() && folder.mkdirs()) write(EXAMPLE)
+        if (!folder.exists() && folder.mkdirs()) EXAMPLE_SCRIPTS.forEach(::write)
         reload()
     }
 

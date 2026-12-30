@@ -17,19 +17,16 @@ data class CommandName(val name: String, val aliases: List<String>) {
     val all: List<String> get() = (aliases + name).map { it.lowercase(Locale.ROOT) }
 }
 
-data class ActionLists(
-    val beforeRegister: List<Action>,
-    val beforeLogin: List<Action>,
-    val afterRegister: List<Action>,
-    val afterLogin: List<Action>,
-)
-
 /** The actions to block and the entries that name none. With any of those, everything is blocked. */
 fun parseBlockedActions(configured: List<String>): Pair<Set<String>, List<String>> {
     val unknown = configured.filterNot { it.lowercase(Locale.ROOT) in Settings.BLOCKED_ACTIONS }
     val actions = if (unknown.isEmpty()) configured.map { it.lowercase(Locale.ROOT) } else Settings.BLOCKED_ACTIONS
     return actions.toSet() to unknown
 }
+
+/** The language [configured] forces, or `null` for `auto`. */
+fun parseLanguage(configured: String): Locale? =
+    configured.takeUnless { it.equals("auto", ignoreCase = true) }?.let(Locale::forLanguageTag)
 
 /** The method named [configured], or the dialog if it names none. */
 fun parseMethod(configured: String): AuthMethod =
@@ -38,7 +35,8 @@ fun parseMethod(configured: String): AuthMethod =
 /** `config.yml`, read once. */
 class Settings(config: YamlFile) {
 
-    val language: Locale = Locale.forLanguageTag(config.getString("language", "en")!!)
+    /** The language of everyone, or `null` to give each player that of their client. */
+    val language: Locale? = parseLanguage(config.getString("language", "auto")!!)
     val passwordLength: IntRange = config.getInt("password.min-length", 8)..config.getInt("password.max-length", 64)
     val limits = Limits(
         perIp = config.getInt("attempts.max-per-ip", 5),
@@ -65,24 +63,11 @@ class Settings(config: YamlFile) {
     val changePassword = command(config, "changepassword")
     val pin = command(config, "pin")
     val titles: Boolean = config.getBoolean("titles.enabled", true)
-    /** The lines of `actions.*` that are not actions, to warn about. */
-    val unknownActionLines = mutableListOf<String>()
-    val actions = ActionLists(
-        beforeRegister = actions(config, "before-register"),
-        beforeLogin = actions(config, "before-login"),
-        afterRegister = actions(config, "after-register"),
-        afterLogin = actions(config, "after-login"),
-    )
     val attack = attackLimits(config)
     val admin = command(config, "superauth")
     private val blocking = parseBlockedActions(config.getStringList("blocked-actions", BLOCKED_ACTIONS))
     val blockedActions: Set<String> = blocking.first
     val unknownActions: List<String> = blocking.second
-
-    private fun actions(config: YamlFile, id: String): List<Action> =
-        config.getStringList("actions.$id").mapNotNull { line ->
-            parseAction(line).also { if (it == null) unknownActionLines += "actions.$id: $line" }
-        }
 
     private fun command(config: YamlFile, id: String) = CommandName(
         config.getString("commands.$id.name", id)!!,
@@ -95,7 +80,7 @@ class Settings(config: YamlFile) {
         )
 
         val DEFAULTS: Map<String, Any> = databaseDefaults("sqlite") + ANTIVPN_DEFAULTS + ATTACK_DEFAULTS + mapOf(
-            "language" to "en",
+            "language" to "auto",
             "password.min-length" to 8,
             "password.max-length" to 64,
             "attempts.max-per-ip" to 5,
@@ -111,10 +96,6 @@ class Settings(config: YamlFile) {
             "premium.autologin" to false,
             "titles.enabled" to true,
             "tab.show-heads" to true,
-            "actions.before-register" to emptyList<String>(),
-            "actions.before-login" to emptyList<String>(),
-            "actions.after-register" to emptyList<String>(),
-            "actions.after-login" to emptyList<String>(),
             "captcha.enabled" to true,
             "captcha.login-probability" to 1.0,
             "captcha.attempts" to 3,

@@ -2,7 +2,7 @@ package cl.franciscosolis.superauth.server
 
 import cl.franciscosolis.superauth.auth.AuthMethod
 import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -10,7 +10,6 @@ import org.bukkit.event.Listener
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryHolder
-import org.bukkit.inventory.ItemStack
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -60,29 +59,40 @@ class PinMenu(private val auth: ServerAuth) : Listener {
             if (entry.confirming && !repeating) auth.messages.send(player, "pin.repeat")
             repeating = entry.confirming
             val dots = "●".repeat(entry.typed) + "○".repeat(entry.length - entry.typed)
-            val lore = listOfNotNull(auth.messages.get("pin.typed", player, mapOf("dots" to dots)), error)
-            menu.set(STATUS, item(Material.BOOK, auth.messages.get(prompt(), player), lore))
+            val state = listOfNotNull(auth.messages.get("pin.typed", player, mapOf("dots" to dots)), error)
+            val name = auth.messages.get(prompt(), player)
+            menu.set(STATUS, auth.menuItem(player, Material.BOOK, name, auth.about(player, "about.pin-status"), state = state))
         }
 
         // ponytail: keys 0 and 1 show no number, a stack of one never does. Custom heads if it matters.
         DIGITS.forEachIndexed { digit, slot ->
-            val key = item(Material.PAPER, Component.text(digit), amount = digit.coerceAtLeast(1))
+            val key = auth.menuItem(
+                player, Material.PAPER, Component.text(digit, NamedTextColor.YELLOW), auth.about(player, "about.pin-digit"),
+                listOf(auth.hint(player, "click", "digit", mapOf("value" to "$digit"))), amount = digit.coerceAtLeast(1),
+            )
             menu.set(slot, key) {
                 entry.press(digit)
                 status()
             }
         }
-        val delete = item(Material.BARRIER, auth.messages.get("pin.delete", player), listOf(auth.messages.get("pin.delete-hint", player)))
+        fun button(material: Material, key: String, about: String, clicks: List<Component>) =
+            auth.menuItem(player, material, auth.messages.get(key, player), auth.about(player, about), clicks)
+        val delete = button(
+            Material.BARRIER, "pin.delete", "about.pin-delete",
+            listOf(auth.hint(player, "left", "erase"), auth.hint(player, "right", "clear")),
+        )
         menu.set(DELETE, delete) { click ->
             if (click.isRightClick) entry.clear() else entry.erase()
             status()
         }
-        menu.set(CONFIRM, item(Material.LIME_DYE, auth.messages.get("pin.confirm", player))) {
+        val confirm = button(Material.LIME_DYE, "pin.confirm", "about.pin-confirm", listOf(auth.hint(player, "click", "confirm")))
+        menu.set(CONFIRM, confirm) {
             val typed = entry.submit()
             status()
             if (typed != null) confirmed(menu, typed) { status(it) }
         }
-        menu.set(DISCONNECT, item(Material.OAK_DOOR, auth.messages.get("button.disconnect", player))) {
+        val leave = button(Material.OAK_DOOR, "button.disconnect", "about.pin-disconnect", listOf(auth.hint(player, "click", "disconnect")))
+        menu.set(DISCONNECT, leave) {
             auth.platform.runFor(player) { auth.platform.kick(player, auth.messages.get("kick.disconnected", player)) }
         }
         status()
@@ -119,14 +129,6 @@ class PinMenu(private val auth: ServerAuth) : Listener {
         // Before the captcha is passed this is its pad, which they close to look at the map.
         if (!auth.state.isAuthenticated(id) && auth.state.captchaPassed(id)) auth.platform.reopen(pad, player)
     }
-
-    private fun item(material: Material, name: Component, lore: List<Component> = emptyList(), amount: Int = 1) =
-        ItemStack(material, amount).apply {
-            editItem { meta ->
-                auth.platform.name(meta, name.decoration(TextDecoration.ITALIC, false))
-                auth.platform.lore(meta, lore.map { it.decoration(TextDecoration.ITALIC, false) })
-            }
-        }
 
     private companion object {
         const val STATUS = 4

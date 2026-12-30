@@ -147,7 +147,9 @@ abstract class SuperAuthPlugin : JavaPlugin() {
         if (settings.unknownActions.isNotEmpty()) {
             logger.warning("Unknown blocked-actions ${settings.unknownActions}: blocking every action")
         }
-        settings.unknownActionLines.forEach { logger.warning("Not an action, ignored: $it") }
+        if (listOf("before-register", "before-login", "after-register", "after-login").any { config.getStringList("actions.$it").isNotEmpty() }) {
+            logger.warning("actions.* of config.yml is no longer run: move those lines to a script in scripts/")
+        }
         val spawn = AuthSpawn(config, Lobbies(logger, platform::freeze), stash, logger::warning)
         // Now rather than when the first player arrives.
         spawn.target()
@@ -187,6 +189,7 @@ abstract class SuperAuthPlugin : JavaPlugin() {
         val panel = AdminMenus(auth, actions, accounts, configMenus, scriptMenus, textMenus)
         accounts.admin = panel
         configMenus.back = panel::open
+        scriptMenus.back = panel::open
         textMenus.back = panel::open
         configMenus.lobby = accounts::openSpawn
         AdminCommand(auth, actions, accounts, scriptMenus, configMenus, registry).register()

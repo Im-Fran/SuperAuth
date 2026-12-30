@@ -1,6 +1,7 @@
 package cl.franciscosolis.superauth.server
 
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Material
@@ -12,21 +13,22 @@ import java.util.Locale
 /** The in-game editor of `scripts/`. */
 class ScriptMenus(private val auth: ServerAuth, private val actions: AdminActions) {
 
+    /** Where "back" leads from the list: set by whoever builds the menus. */
+    lateinit var back: (Player) -> Unit
+
     private val scripts get() = auth.scripts
 
     fun open(player: Player) {
         if (!allowed(player)) return
         val menu = menu(player, rows = 6)
+        val (previous, next) = auth.pageItems(player)
         menu.paginate(
-            scripts.all().map { script ->
-                val material = if (script.enabled) Material.WRITABLE_BOOK else Material.BOOK
-                val lore = listOf(text(player, "scripts.phase", phase(player, script.phase))) + script.actions.map(::plain)
-                item(material, plain(script.name), lore) to { _: ClickType -> edit(player, script.name) }
-            },
-            item(Material.ARROW, text(player, "admin.previous")),
-            item(Material.ARROW, text(player, "admin.next")),
+            scripts.all().map { script -> entry(player, script) to { _: ClickType -> edit(player, script.name) } },
+            previous,
+            next,
         )
-        menu.set(NEW, item(Material.EMERALD, text(player, "scripts.new"))) {
+        val new = button(player, Material.EMERALD, text(player, "scripts.new"), "about.script-new", "create")
+        menu.set(NEW, new) {
             ask(player, "scripts.name", "", { open(player) }) { name ->
                 if (!isScriptName(name) || scripts.get(name) != null) {
                     auth.messages.send(player, "scripts.invalid-name")
@@ -37,45 +39,74 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
                 }
             }
         }
+        menu.set(BACK_LIST, auth.backItem(player)) { back(player) }
         menu.open(player)
+    }
+
+    /** A script in the list: when it runs, for whom and what it does. */
+    private fun entry(player: Player, script: Script): ItemStack {
+        val values = mapOf(
+            "phase" to phase(player, script.phase),
+            "who" to who(player, script.on),
+        )
+        val state = buildList {
+            add(text(player, if (script.enabled) "scripts.enabled" else "scripts.disabled"))
+            if (script.every > 0) add(text(player, "scripts.every", "${script.every}"))
+            if (script.permission.isNotBlank()) add(text(player, "scripts.permission", script.permission))
+            script.actions.take(PREVIEWED).forEach { add(Component.text(shorten(it), NamedTextColor.DARK_AQUA)) }
+            if (script.actions.size > PREVIEWED) add(Component.text("…", NamedTextColor.DARK_AQUA))
+        }
+        val material = if (script.enabled) Material.WRITABLE_BOOK else Material.BOOK
+        return auth.menuItem(
+            player, material, Component.text(script.name, NamedTextColor.YELLOW),
+            auth.about(player, "about.script", values), listOf(auth.hint(player, "click", "edit")), state,
+        )
     }
 
     private fun edit(player: Player, name: String) {
         if (!allowed(player)) return
         val script = scripts.get(name) ?: return open(player)
         val menu = menu(player, rows = 6)
-        fun button(slot: Int, material: Material, label: Component, run: (ClickType) -> Unit) {
-            menu.set(slot, item(material, label)) { run(it) }
-        }
+        fun set(slot: Int, item: ItemStack, run: (ClickType) -> Unit) = menu.set(slot, item) { run(it) }
         fun update(to: (Script) -> Script) = change(player, name, script, to)
 
-        button(PHASE, Material.CLOCK, text(player, "scripts.phase", phase(player, script.phase))) {
-            update { it.copy(phase = Phase.entries[(it.phase.ordinal + 1) % Phase.entries.size]) }
-        }
-        val who = plainText(player, "scripts.when-${script.on.name.lowercase(Locale.ROOT)}")
-        button(WHEN, Material.PLAYER_HEAD, text(player, "scripts.when", who)) {
-            update { it.copy(on = When.entries[(it.on.ordinal + 1) % When.entries.size]) }
-        }
-        button(EVERY, Material.REPEATER, text(player, "scripts.every", "${script.every}")) {
+        val nextPhase = Phase.entries[(script.phase.ordinal + 1) % Phase.entries.size]
+        set(PHASE, button(player, Material.CLOCK, text(player, "scripts.phase", phase(player, script.phase)),
+            "about.script-phase", "choose", mapOf("value" to phase(player, nextPhase)))) { update { it.copy(phase = nextPhase) } }
+        val nextWhen = When.entries[(script.on.ordinal + 1) % When.entries.size]
+        set(WHEN, button(player, Material.PLAYER_HEAD, text(player, "scripts.when", who(player, script.on)),
+            "about.script-when", "choose", mapOf("value" to who(player, nextWhen)))) { update { it.copy(on = nextWhen) } }
+        set(EVERY, button(player, Material.REPEATER, text(player, "scripts.every", "${script.every}"), "about.script-every", "type")) {
             ask(player, "scripts.value", "${script.every}", { edit(player, name) }) { value ->
                 update { it.copy(every = value.trim().toIntOrNull()?.coerceIn(0, 3600) ?: it.every) }
             }
         }
-        button(PERMISSION, Material.NAME_TAG, text(player, "scripts.permission", script.permission.ifBlank { "-" })) {
-            ask(player, "scripts.value", script.permission, { edit(player, name) }) { value -> update { it.copy(permission = value.trim()) } }
+        val permission = text(player, "scripts.permission", script.permission.ifBlank { "-" })
+        set(PERMISSION, button(player, Material.NAME_TAG, permission, "about.script-permission", "type")) {
+            ask(player, "scripts.value", script.permission, { edit(player, name) }) { value ->
+                update { it.copy(permission = value.trim()) }
+            }
         }
-        val (dye, state) = if (script.enabled) Material.LIME_DYE to "scripts.enabled" else Material.GRAY_DYE to "scripts.disabled"
-        button(ENABLED, dye, text(player, state)) { update { it.copy(enabled = !it.enabled) } }
+        val dye = if (script.enabled) Material.LIME_DYE else Material.GRAY_DYE
+        val state = text(player, if (script.enabled) "scripts.enabled" else "scripts.disabled")
+        val toggle = if (script.enabled) "turn-off" else "turn-on"
+        set(ENABLED, button(player, dye, state, "about.script-enabled", toggle)) { update { it.copy(enabled = !it.enabled) } }
 
         script.actions.take(MAX_SHOWN).forEachIndexed { index, line ->
-            menu.set(FIRST_ACTION + index, item(Material.PAPER, plain(line), listOf(text(player, "scripts.action-help")))) { click ->
+            val clicks = buildList {
+                add(auth.hint(player, "left", "edit"))
+                if (index > 0) add(auth.hint(player, "right", "move-up"))
+                add(auth.hint(player, "shift", "remove"))
+            }
+            val item = auth.menuItem(player, Material.PAPER, plain(line), auth.about(player, "about.script-action"), clicks)
+            set(FIRST_ACTION + index, item) { click ->
                 when {
                     click.isShiftClick -> auth.confirm(
                         player,
                         auth.messages.get("config.confirm-remove", player),
                         text(player, "config.remove"),
                         { edit(player, name) },
-                        item(Material.PAPER, plain(line)),
+                        auth.menuItem(player, Material.PAPER, plain(line), auth.about(player, "about.script-action")),
                     ) { update { it.copy(actions = it.actions.filterIndexed { i, _ -> i != index }) } }
                     click.isRightClick -> update {
                         val lines = it.actions.toMutableList()
@@ -91,7 +122,7 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
 
         if (script.actions.size > MAX_SHOWN) {
             val more = text(player, "menu.more", "${script.actions.size - MAX_SHOWN}")
-            menu.set(MORE, item(Material.BOOK, more))
+            menu.set(MORE, auth.menuItem(player, Material.BOOK, more, auth.about(player, "about.script-more")))
         }
 
         fun add(line: String) = update { it.copy(actions = it.actions + line) }
@@ -99,26 +130,29 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
             Triple(36, Material.OAK_SIGN, "msg"),
             Triple(40, Material.COMPASS, "server"),
             Triple(42, Material.SAND, "wait"),
-            Triple(44, Material.COMMAND_BLOCK, ""),
+            Triple(44, Material.COMMAND_BLOCK, "other"),
         ).forEach { (slot, material, type) ->
-            button(slot, material, text(player, "scripts.add-${type.ifEmpty { "other" }}")) {
-                ask(player, "scripts.value", "", { edit(player, name) }) { value -> add("$type $value".trim()) }
+            set(slot, button(player, material, text(player, "scripts.add-$type"), "about.add-$type", "add")) {
+                val start = if (type == "other") "" else "$type "
+                ask(player, "scripts.value", "", { edit(player, name) }) { value -> add("$start$value".trim()) }
             }
         }
-        button(38, Material.ENDER_PEARL, text(player, "scripts.add-teleport")) {
+        set(38, button(player, Material.ENDER_PEARL, text(player, "scripts.add-teleport"), "about.add-teleport", "add")) {
             val at = player.location
             add(String.format(Locale.ROOT, "teleport %s %.2f %.2f %.2f %.0f %.0f", at.world!!.name, at.x, at.y, at.z, at.yaw, at.pitch))
         }
 
-        button(45, Material.ARROW, text(player, "scripts.back")) { open(player) }
-        button(49, Material.TRIAL_KEY, text(player, "scripts.test")) {
+        set(45, auth.backItem(player)) { open(player) }
+        set(49, button(player, Material.TRIAL_KEY, text(player, "scripts.test"), "about.script-test", "run")) {
             val current = scripts.get(name)
             if (current != null && allowed(player) && mayDo(player, current, current)) {
                 menu.close(player)
                 auth.extensions.test(player, current)
             }
         }
-        button(53, Material.LAVA_BUCKET, text(player, "scripts.delete")) { confirmDelete(player, name) }
+        set(53, button(player, Material.LAVA_BUCKET, text(player, "scripts.delete"), "about.script-delete", "delete")) {
+            confirmDelete(player, name)
+        }
         menu.open(player)
     }
 
@@ -173,6 +207,15 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
 
     private fun menu(player: Player, rows: Int): GameMenu = auth.platform.menu(auth.messages.get("scripts.title", player), rows)
 
+    private fun button(
+        viewer: Player,
+        material: Material,
+        name: Component,
+        about: String,
+        click: String,
+        values: Map<String, String> = emptyMap(),
+    ) = auth.menuItem(viewer, material, name, auth.about(viewer, about), listOf(auth.hint(viewer, "click", click, values)))
+
     private fun text(viewer: Player, key: String, value: String = ""): Component =
         auth.messages.get(key, viewer, mapOf("value" to value)).decoration(TextDecoration.ITALIC, false)
 
@@ -181,18 +224,16 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
 
     private fun phase(viewer: Player, phase: Phase) = plainText(viewer, "scripts.phase-${phase.name.lowercase(Locale.ROOT)}")
 
+    private fun who(viewer: Player, on: When) = plainText(viewer, "scripts.when-${on.name.lowercase(Locale.ROOT)}")
+
     /** As written: a line shows its tags. */
     private fun plain(line: String): Component = Component.text(line).decoration(TextDecoration.ITALIC, false)
 
-    private fun item(material: Material, name: Component, lore: List<Component> = emptyList()) = ItemStack(material).apply {
-        editItem {
-            auth.platform.name(it, name)
-            auth.platform.lore(it, lore)
-        }
-    }
+    private fun shorten(line: String) = if (line.length <= SHOWN) line else line.take(SHOWN) + "…"
 
     private companion object {
         const val NEW = 49
+        const val BACK_LIST = 47
         const val PHASE = 0
         const val WHEN = 2
         const val EVERY = 4
@@ -202,5 +243,7 @@ class ScriptMenus(private val auth: ServerAuth, private val actions: AdminAction
         const val MAX_SHOWN = 27
         const val MORE = 47
         const val MAX_LINE = 256
+        const val PREVIEWED = 4
+        const val SHOWN = 40
     }
 }

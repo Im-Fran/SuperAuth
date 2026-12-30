@@ -5,7 +5,7 @@ import java.net.URI
 /** The settings with a fixed list of values. */
 val SETTING_CHOICES: Map<String, List<String>> = mapOf(
     "auth.method" to listOf("dialog", "gui", "commands"),
-    "language" to listOf("es", "en"),
+    "language" to listOf("auto", "en", "es"),
     "database.type" to listOf("sqlite", "mysql"),
 )
 
@@ -109,12 +109,9 @@ private val HARMLESS = setOf("language", "titles.enabled", "tab.show-heads", "au
 
 /**
  * Whether only an operator may change [key] from [old] to [new]: everything but what is known to be
- * harmless, and actions that run no commands. A new setting is the operator's until listed.
+ * harmless. A new setting is the operator's until listed.
  */
 fun settingNeedsOperator(key: String, old: Any?, new: Any?): Boolean = when {
     key in HARMLESS -> false
-    key.startsWith("actions.") -> listOf(old, new).any { lines ->
-        Script("config", Phase.AFTER, actions = (lines as? List<*>).orEmpty().map { it.toString() }).needsOperator
-    }
     else -> true
 }

@@ -3,7 +3,7 @@ package cl.franciscosolis.superauth.server
 import cl.franciscosolis.superauth.auth.User
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
-import net.kyori.adventure.text.format.TextDecoration
+import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -27,15 +27,14 @@ class AccountMenus(
         val name = player.name
         withUser(player, name) { user ->
             val menu = menu(player, "account.title", rows = 4)
-            menu.set(PASSWORD, item(player, Material.TRIPWIRE_HOOK, "account.password")) {
-                after(player) { changePassword(player) }
-            }
-            menu.set(INFO, head(player, user))
+            val password = item(player, Material.TRIPWIRE_HOOK, "account.password", "about.account-password", "change")
+            menu.set(PASSWORD, password) { after(player) { changePassword(player) } }
+            menu.set(INFO, head(player, user, "about.account-info"))
             // Without the proxy setup, /premium does not exist.
             if (premium) {
                 val command = if (user.premium) "/cracked" else "/premium"
-                val key = if (user.premium) "account.cracked" else "account.premium"
-                menu.set(PREMIUM, item(player, Material.GOLD_INGOT, key)) {
+                val which = if (user.premium) "cracked" else "premium"
+                menu.set(PREMIUM, item(player, Material.GOLD_INGOT, "account.$which", "about.account-$which", "get-link")) {
                     menu.close(player)
                     // The proxy only sees what their client sends: hence a link and not a command from here.
                     val link = auth.messages.get("account.premium-link", player, mapOf("command" to command))
@@ -43,7 +42,8 @@ class AccountMenus(
                 }
             }
             if (admin.available(player)) {
-                menu.set(ADMIN, item(player, Material.COMMAND_BLOCK, "account.admin")) { admin.open(player) }
+                val button = item(player, Material.COMMAND_BLOCK, "account.admin", "about.account-admin", "open")
+                menu.set(ADMIN, button) { admin.open(player) }
             }
             menu.open(player)
         }
@@ -68,12 +68,24 @@ class AccountMenus(
         }
         choices.forEachIndexed { index, (choice, material) ->
             val name = auth.messages.get("lobby.$choice", player)
-            menu.set(FIRST_CHOICE + index, auth.menuItem(player, material, name, current = choice == current)) {
+            val click = when (choice) {
+                "off" -> auth.hint(player, "click", "turn-off")
+                "rebuild" -> auth.hint(player, "click", "rebuild")
+                "here" -> auth.hint(player, "click", "use-here")
+                else -> auth.hint(player, "click", "use", mapOf("value" to plain(auth.messages.get("lobby.name-$choice", player))))
+            }
+            val button = auth.menuItem(
+                player, material, name, auth.about(player, "about.lobby-$choice"),
+                // Standing elsewhere, "here" saves a new spot; the rest are already what they offer.
+                if (choice == current && choice != "here") emptyList() else listOf(click),
+                current = choice == current,
+            )
+            menu.set(FIRST_CHOICE + index, button) {
                 menu.close(player)
                 actions.lobby(player, choice)
             }
         }
-        menu.set(BACK, item(player, Material.ARROW, "admin.back")) { admin.open(player) }
+        menu.set(BACK, auth.backItem(player)) { admin.open(player) }
         menu.open(player)
     }
 
@@ -103,13 +115,17 @@ class AccountMenus(
         if (!actions.has(player, AdminAction.INFO)) return
         auth.global(player, { users() }) { users ->
             val menu = menu(player, "admin.title", rows = 6)
+            val (previous, next) = auth.pageItems(player)
+            val open = listOf(auth.hint(player, "click", "open"))
             menu.paginate(
-                users.map { user -> head(player, user) to { _: ClickType -> openUser(player, user.name) } },
-                item(player, Material.ARROW, "admin.previous"),
-                item(player, Material.ARROW, "admin.next"),
+                users.map { user ->
+                    head(player, user, "about.user", open) to { _: ClickType -> openUser(player, user.name) }
+                },
+                previous,
+                next,
             )
-            menu.search(SEARCH, item(player, Material.COMPASS, "admin.search"), auth.messages.get("admin.search", player))
-            menu.set(USERS_BACK, item(player, Material.ARROW, "admin.back")) { admin.open(player) }
+            menu.search(SEARCH, auth.searchItem(player), auth.messages.get("admin.search", player))
+            menu.set(USERS_BACK, auth.backItem(player)) { admin.open(player) }
             menu.open(player)
         }
     }
@@ -118,32 +134,34 @@ class AccountMenus(
         if (!actions.has(player, AdminAction.INFO)) return
         withUser(player, name) { user ->
             val menu = menu(player, "admin.title", rows = 3)
-            menu.set(HEAD, head(player, user))
-            fun button(slot: Int, action: AdminAction, material: Material, key: String, run: () -> Unit) {
-                if (actions.has(player, action)) menu.set(slot, item(player, material, key)) { run() }
+            menu.set(HEAD, head(player, user, "about.user-info"))
+            fun button(slot: Int, action: AdminAction, material: Material, key: String, about: String, click: String, run: () -> Unit) {
+                if (actions.has(player, action)) menu.set(slot, item(player, material, key, about, click)) { run() }
             }
-            button(PASSWORD, AdminAction.SETPASSWORD, Material.TRIPWIRE_HOOK, "admin.set-password") {
+            button(PASSWORD, AdminAction.SETPASSWORD, Material.TRIPWIRE_HOOK, "admin.set-password", "about.user-password", "change") {
                 after(player) { setPassword(player, user.name) }
             }
             if (user.premium) {
-                button(PREMIUM - 2, AdminAction.CRACKED, Material.IRON_INGOT, "admin.make-cracked") {
+                button(PREMIUM - 2, AdminAction.CRACKED, Material.IRON_INGOT, "admin.make-cracked", "about.user-cracked", "premium-off") {
                     actions.cracked(player, user.name) { openUser(player, user.name) }
                 }
             } else {
-                button(PREMIUM - 2, AdminAction.PREMIUM, Material.GOLD_INGOT, "admin.make-premium") {
+                button(PREMIUM - 2, AdminAction.PREMIUM, Material.GOLD_INGOT, "admin.make-premium", "about.user-premium", "premium-ask") {
                     actions.premium(player, user.name)
                     menu.close(player)
                 }
             }
             val online = Bukkit.getPlayerExact(user.name)
             if (online != null && !auth.state.isAuthenticated(online.uniqueId)) {
-                button(PREMIUM - 1, AdminAction.FORCELOGIN, Material.TRIAL_KEY, "admin.force-login") {
+                button(PREMIUM - 1, AdminAction.FORCELOGIN, Material.TRIAL_KEY, "admin.force-login", "about.user-forcelogin", "let-in") {
                     actions.forceLogin(player, user.name)
                     menu.close(player)
                 }
             }
-            button(PREMIUM + 1, AdminAction.UNREGISTER, Material.LAVA_BUCKET, "admin.delete") { confirmDelete(player, user.name) }
-            menu.set(BACK, item(player, Material.ARROW, "admin.back")) { openUsers(player) }
+            button(PREMIUM + 1, AdminAction.UNREGISTER, Material.LAVA_BUCKET, "admin.delete", "about.user-delete", "delete") {
+                confirmDelete(player, user.name)
+            }
+            menu.set(BACK, auth.backItem(player)) { openUsers(player) }
             menu.open(player)
         }
     }
@@ -197,29 +215,26 @@ class AccountMenus(
     private fun menu(player: Player, title: String, rows: Int): GameMenu =
         auth.platform.menu(auth.messages.get(title, player), rows)
 
-    private fun item(viewer: Player, material: Material, key: String) =
-        ItemStack(material).apply {
-            editItem { auth.platform.name(it, auth.messages.get(key, viewer).decoration(TextDecoration.ITALIC, false)) }
-        }
+    /** A button named [key], explained by [about], that does [click]. */
+    private fun item(viewer: Player, material: Material, key: String, about: String, click: String) = auth.menuItem(
+        viewer, material, auth.messages.get(key, viewer), auth.about(viewer, about), listOf(auth.hint(viewer, "click", click)),
+    )
 
     private fun plain(text: Component) = PlainTextComponentSerializer.plainText().serialize(text)
 
-    private fun head(viewer: Player, user: User) = ItemStack(Material.PLAYER_HEAD).apply {
-        editAs<SkullMeta> { meta ->
-            auth.platform.name(meta, Component.text(user.name).decoration(TextDecoration.ITALIC, false))
-            val values = mapOf(
-                "method" to plain(auth.messages.get("option.auth.method.${user.method.name.lowercase()}", viewer)),
-                "premium" to if (user.premium) "✔" else "✘",
-                "ip" to (user.lastIp ?: "-"),
-            )
-            // Addresses of others are for the panel; their own, for "My account".
-            auth.platform.lore(
-                meta,
-                listOf("admin.lore-method", "admin.lore-premium", "admin.lore-ip")
-                    .map { auth.messages.get(it, viewer, values).decoration(TextDecoration.ITALIC, false) },
-            )
-            Bukkit.getPlayerExact(user.name)?.let { meta.owningPlayer = it }
-        }
+    private fun head(viewer: Player, user: User, about: String, clicks: List<Component> = emptyList()): ItemStack {
+        val values = mapOf(
+            "method" to plain(auth.messages.get("option.auth.method.${user.method.name.lowercase()}", viewer)),
+            "premium" to if (user.premium) "✔" else "✘",
+            "ip" to (user.lastIp ?: "-"),
+        )
+        // Addresses of others are for the panel; their own, for "My account".
+        val state = listOf("admin.lore-method", "admin.lore-premium", "admin.lore-ip")
+            .map { auth.messages.get(it, viewer, values) }
+        val name = Component.text(user.name, NamedTextColor.YELLOW)
+        val item = auth.menuItem(viewer, Material.PLAYER_HEAD, name, auth.about(viewer, about), clicks, state)
+        Bukkit.getPlayerExact(user.name)?.let { online -> item.editAs<SkullMeta> { it.owningPlayer = online } }
+        return item
     }
 
     private companion object {

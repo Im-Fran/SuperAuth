@@ -39,6 +39,7 @@ import java.net.InetSocketAddress
 import java.util.Optional
 import java.util.concurrent.CompletableFuture
 import java.util.logging.Level
+import java.util.Locale
 
 /** Proxy side: premium mode. It shares the database with the backend servers, so it needs MySQL. */
 class SuperAuthBungee : Plugin(), Listener {
@@ -65,7 +66,7 @@ class SuperAuthBungee : Plugin(), Listener {
         database = openDatabase(this, config, dataFolder)
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
         gate = attackGate(settings.attack, AttackModeStore(database), logger::warning)
-        translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language)
+        translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language ?: Locale.ENGLISH)
         authServerProblem(settings.authServer, proxy.servers.keys)?.let { error(it) }
         proxy.pluginManager.registerListener(this, this)
         requireModule<MessagingModule>().listen(this, "auth") { player, source, _ ->
@@ -179,7 +180,7 @@ class SuperAuthBungee : Plugin(), Listener {
     }
 
     private fun text(viewer: CommandSender?, key: String, values: Map<String, String> = emptyMap()): BaseComponent =
-        requireModule<TextModule>().translate(translations, viewer ?: proxy.console, key, values)
+        requireModule<TextModule>().translate(translations, viewer?.takeIf { settings.language == null } ?: proxy.console, key, values)
 
     private fun say(viewer: CommandSender, key: String) = viewer.sendMessage(text(viewer, key))
 }

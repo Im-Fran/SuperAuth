@@ -3,7 +3,7 @@ package cl.franciscosolis.superauth.server
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** One line of `actions.*` of the configuration. */
+/** One line of the actions of a script. */
 sealed interface Action {
     data class Message(val text: String) : Action
     data class Command(val line: String, val console: Boolean) : Action

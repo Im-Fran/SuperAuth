@@ -66,7 +66,7 @@ val TEXT_CATEGORIES: List<TextCategory> = listOf(
             TextRow(
                 Material.BARRIER,
                 listOf(
-                    "pin.delete", "pin.delete-hint", "pin.confirm",
+                    "pin.delete", "pin.confirm",
                     "pin.wrong", "pin.mismatch",
                 ),
             ),
@@ -216,7 +216,7 @@ val TEXT_CATEGORIES: List<TextCategory> = listOf(
     ),
     TextCategory(
         "config", 22, Material.COMPARATOR,
-        prefixes = listOf("config", "setting-name", "setting-help", "option", "editor"),
+        prefixes = listOf("config", "setting-name", "setting-help", "option", "option-help", "editor", "about", "click", "do"),
     ),
     TextCategory(
         "scripts", 24, Material.REPEATER,
@@ -252,7 +252,6 @@ val TEXT_NAMES: Map<String, Pair<String, String>> = mapOf(
     "pin.repeat" to ("Repeating it" to "Al repetirlo"),
     "pin.typed" to ("Digits typed" to "Dígitos escritos"),
     "pin.delete" to ("Delete key" to "Tecla borrar"),
-    "pin.delete-hint" to ("Delete key hint" to "Ayuda de la tecla borrar"),
     "pin.confirm" to ("Confirm key" to "Tecla confirmar"),
     "pin.wrong" to ("Wrong PIN" to "PIN incorrecto"),
     "pin.mismatch" to ("PINs differ" to "Los PIN no coinciden"),

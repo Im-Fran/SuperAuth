@@ -29,7 +29,6 @@ class ConfigEditorTest {
                     is Control.Toggle -> listOf(control.slot)
                     is Control.Number -> listOf(control.slot)
                     is Control.Input -> listOf(control.slot)
-                    is Control.Lines -> listOf(control.slot)
                     is Control.Command -> listOf(control.slot)
                     is Control.Choice -> listOf(control.label) + control.options.map { it.slot }
                     is Control.Flags -> listOf(control.label) + control.options.map { it.slot }
@@ -51,7 +50,10 @@ class ConfigEditorTest {
                     is Control.Flags -> control.options
                     else -> emptyList()
                 }
-                listOf("setting-name.$name", "setting-help.$name") + options.map { optionKey(name, it.value) }
+                listOf("setting-name.$name", "setting-help.$name") + options.flatMap {
+                    val option = optionKey(name, it.value)
+                    listOf(option, "option-help." + option.removePrefix("option."))
+                }
             }
         Messages.DEFAULTS.forEach { (language, texts) -> assertEquals(emptyList(), keys - texts.keys, "$language") }
     }
@@ -102,16 +104,13 @@ class ConfigEditorTest {
         listOf("database.host", "database.password", "premium.autologin", "antivpn.url").forEach {
             assertTrue(settingNeedsOperator(it, null, "x"), it)
         }
-        assertTrue(settingNeedsOperator("actions.after-login", emptyList<String>(), listOf("console op x")))
-        assertTrue(settingNeedsOperator("actions.after-login", listOf("console op x"), emptyList<String>()))
-        assertFalse(settingNeedsOperator("actions.after-login", emptyList<String>(), listOf("msg hi")))
         assertFalse(settingNeedsOperator("titles.enabled", true, false))
     }
 
     @Test
     fun `lets who is not an operator change only what cannot weaken anything`() {
         val harmless = setOf("language", "titles.enabled", "tab.show-heads", "auth.reminder-seconds")
-        shown.filterNot { it.startsWith("actions.") }.forEach {
+        shown.forEach {
             assertEquals(it !in harmless, settingNeedsOperator(it, values[it], values[it]), it)
         }
     }

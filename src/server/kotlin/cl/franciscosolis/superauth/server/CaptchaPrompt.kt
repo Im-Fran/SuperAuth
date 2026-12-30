@@ -2,6 +2,7 @@ package cl.franciscosolis.superauth.server
 
 import cl.franciscosolis.superauth.auth.AuthMethod
 import cl.franciscosolis.superauth.api.AfterCaptchaEvent
+import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -53,6 +54,9 @@ class CaptchaPrompt(private val auth: ServerAuth, private val pinMenu: PinMenu) 
         map.editAs<MapMeta> { meta ->
             meta.mapView = view
             auth.platform.name(meta, auth.messages.get("captcha.title", player).decoration(TextDecoration.ITALIC, false))
+            val lore = listOf(Component.empty()) + auth.about(player, "about.captcha-map") +
+                Component.empty() + auth.hint(player, "click", if (method == AuthMethod.COMMANDS) "see-command" else "type-code")
+            auth.platform.lore(meta, lore.map { it.decoration(TextDecoration.ITALIC, false) })
         }
         maps.give(player, map)
         remind(player)
