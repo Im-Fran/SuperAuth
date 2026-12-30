@@ -30,18 +30,13 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority.LOWEST
 import org.bukkit.event.Listener
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.event.inventory.InventoryCloseEvent
-import org.bukkit.event.inventory.InventoryType
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent
 import org.bukkit.event.player.PlayerGameModeChangeEvent
-import org.bukkit.inventory.Inventory
-import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
 import org.bukkit.plugin.Plugin
 import java.util.Locale
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 /** [ServerPlatform] with the Spigot API and the Spigot modules of SimpleCoreAPI. */
 class SpigotPlatform(override val plugin: Plugin) : ServerPlatform {
@@ -87,8 +82,6 @@ class SpigotPlatform(override val plugin: Plugin) : ServerPlatform {
     private fun read(bytes: ByteArray) = YamlConfiguration().apply { loadFromString(String(bytes)) }
 
     private class SpigotMenu(val menu: Menu) : GameMenu {
-        override val holder: InventoryHolder get() = menu
-
         override fun set(slot: Int, item: ItemStack, action: ((ClickType) -> Unit)?) {
             if (action == null) menu.set(slot, item) else menu.set(slot, item) { action(it.type) }
         }
@@ -111,17 +104,6 @@ class SpigotPlatform(override val plugin: Plugin) : ServerPlatform {
 
     override fun menu(title: Component, rows: Int): GameMenu =
         SpigotMenu(requireModule<MenuModule>().create(plugin, title.legacy(), rows))
-
-    override fun holderOf(inventory: Inventory): InventoryHolder? = inventory.holder
-
-    // Spigot does not say why an inventory closed: a tick later, only if nothing took its place.
-    override fun reopen(holder: InventoryHolder, player: Player) = runFor(player, 50.milliseconds) {
-        val open = player.openInventory.type
-        // Their own inventory: nothing else is open.
-        if (open == InventoryType.CRAFTING || open == InventoryType.CREATIVE) (holder as Menu).open(player)
-    }
-
-    override fun replaced(event: InventoryCloseEvent): Boolean = false
 
     override fun form(
         player: Player,

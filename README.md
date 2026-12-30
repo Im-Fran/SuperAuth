@@ -25,7 +25,7 @@ It is written in Kotlin on top of [SimpleCoreAPI](https://github.com/Im-Fran/Sim
 
 ## ✨ Features
 
-- **Three ways to log in:** a dialog that Escape does not close, a 4 digit PIN keypad, or chat commands
+- **Three ways to log in:** a dialog that Escape does not close, a 4 digit PIN typed in an anvil, or chat commands
 - **Captcha** drawn on a map in the player's hand
 - **Premium mode:** no password for the owner of a Mojang account
 - **AntiVPN** that rejects Tor, proxies and VPNs
@@ -99,7 +99,7 @@ Copy the right one and SimpleCoreAPI to `plugins/`, then start the server.
 | Value | What the player sees |
 |---|---|
 | `dialog` (default) | A native dialog that Escape does not close |
-| `gui` | An inventory keypad for a 4 digit PIN |
+| `gui` | An anvil where a 4 digit PIN is typed, with the progress in its title |
 | `commands` | A reminder in chat |
 
 `/register` still works for whoever has no dialog in front of them, and creates a `commands` account.
@@ -111,7 +111,7 @@ Copy the right one and SimpleCoreAPI to `plugins/`, then start the server.
 | `/register <password> <password>` | `/reg`, `/r` | Creates the account |
 | `/login <password>` | `/l` | Logs in |
 | `/changepassword <current> <new>` | | Changes the password or PIN and closes the sessions |
-| `/pin` | `/auth` | Opens the PIN keypad |
+| `/pin` | `/auth` | Opens the PIN anvil |
 | `/captcha [code]` | | Answers the captcha; without a code it opens the dialog or keypad |
 
 If another plugin already uses one of those names, before logging in only the `/superauth:<name>` form works.
@@ -346,7 +346,7 @@ Like AntiVPN, **the proxy applies it if there is one**: put these keys in its `c
 - **Operators:** until they log in, an operator **loses OP** and gets it back on getting in or leaving: the server lets an operator change game rules, read data or edit command blocks without any command. It is written to `suspended-ops.txt` in case the server crashes. It comes back with the same level and `bypassesPlayerLimit` of `ops.json`; if that is not possible, **it does not come back** and the log asks for `/op`. A `/deop` meanwhile is respected; a plugin that removes OP without that command is not noticed. Permissions given by a permissions plugin are not removed; limit them to logged in accounts.
 - **Name taken:** if someone connects with your name and does not log in, joining from your last IP kicks them (except from a local IP, which everyone may share). From another IP you have to wait for `auth.max-seconds`.
 - **Captcha:** it stops generic bots, not one written against SuperAuth: the font is Minecraft's and a program reading the map can recognize it. Attempt limits are still what defends passwords.
-- **PIN:** there are 10,000 combinations. With the default limits, whoever changes IP can try 480 a day against one account. Use `dialog` if that is too many.
+- **PIN:** the anvil shows the digits as they are typed, so whoever sees the screen reads them. There are 10,000 combinations. With the default limits, whoever changes IP can try 480 a day against one account. Use `dialog` if that is too many.
 - **Sessions:** whoever shares the owner's public IP can get into their account for `session.seconds`. Turn them off with `session.enabled: false` if there are shared networks (schools, internet cafés).
 - **Behind a proxy:** turn on IP forwarding. Without it everyone looks like the same IP. Servers must not be reachable from outside, above all with the BungeeCord style forwarding Spigot uses, and on Velocity `log-command-executions` must stay `false` so passwords do not end up in its logs.
 

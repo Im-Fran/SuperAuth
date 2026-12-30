@@ -2,59 +2,36 @@ package cl.franciscosolis.superauth.server
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PinEntryTest {
 
-    private fun PinEntry.type(digits: String) = digits.forEach { press(it.digitToInt()) }
-
     @Test
-    fun `submits four digits and ignores the fifth`() {
+    fun `takes exactly as many digits as the code has`() {
         val entry = PinEntry(confirm = false)
-        entry.type("123")
-        assertNull(entry.submit())
-        assertEquals(3, entry.typed)
-
-        entry.type("45")
-
-        assertEquals("1234" to "1234", entry.submit())
-        assertEquals(0, entry.typed)
+        listOf("", "123", "12345", "12a4", "١٢٣٤").forEach { assertFalse(entry.accepts(it), it) }
+        assertEquals("1234" to "1234", entry.submit("1234"))
+        assertTrue(PinEntry(confirm = false, length = 5).accepts("12345"))
     }
 
     @Test
-    fun `erases the last digit or all of them`() {
+    fun `shows how far the typing got`() {
         val entry = PinEntry(confirm = false)
-        entry.type("12")
-        entry.erase()
-        assertEquals(1, entry.typed)
-        entry.type("23")
-        entry.clear()
-        assertEquals(0, entry.typed)
-        entry.erase()
-        assertEquals(0, entry.typed)
+        assertEquals("○○○○", entry.progress(""))
+        assertEquals("●●○○", entry.progress("12"))
+        assertEquals("✖✖✖✖", entry.progress("1a"))
+        assertEquals("✖✖✖✖", entry.progress("12345"))
     }
 
     @Test
     fun `asks for a new pin twice`() {
         val entry = PinEntry(confirm = true)
-        entry.type("1234")
-        assertNull(entry.submit())
+        assertNull(entry.submit("1234"))
         assertTrue(entry.confirming)
-        assertEquals(0, entry.typed)
 
-        entry.type("4321")
-
-        assertEquals("1234" to "4321", entry.submit())
-        assertTrue(!entry.confirming)
-    }
-
-    @Test
-    fun `takes as many digits as the code has`() {
-        val entry = PinEntry(confirm = false, length = 5)
-        entry.type("1234")
-        assertNull(entry.submit())
-        entry.type("56")
-        assertEquals("12345" to "12345", entry.submit())
+        assertEquals("1234" to "4321", entry.submit("4321"))
+        assertFalse(entry.confirming)
     }
 }

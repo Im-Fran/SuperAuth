@@ -2,38 +2,30 @@ package cl.franciscosolis.superauth.server
 
 import cl.franciscosolis.superauth.auth.PIN_LENGTH
 
-/** The digits typed on a PIN pad. With [confirm], a new PIN has to be typed twice. */
+/** A code of digits as it is typed. With [confirm], a new PIN has to be typed twice. */
 class PinEntry(private val confirm: Boolean, val length: Int = PIN_LENGTH) {
 
-    private val digits = StringBuilder()
     private var first: String? = null
 
-    val typed: Int get() = digits.length
     val confirming: Boolean get() = first != null
 
-    fun press(digit: Int) {
-        if (digits.length < length) digits.append(digit)
+    /** How far [text] has got, one dot per digit, or crosses when it can no longer be a code. */
+    fun progress(text: String): String {
+        if (text.length > length || text.any { it !in '0'..'9' }) return "✖".repeat(length)
+        return "●".repeat(text.length) + "○".repeat(length - text.length)
     }
 
-    fun erase() {
-        if (digits.isNotEmpty()) digits.setLength(digits.length - 1)
-    }
+    fun accepts(text: String): Boolean = text.length == length && text.all { it in '0'..'9' }
 
-    fun clear() {
-        digits.setLength(0)
-    }
-
-    /** The PIN and its confirmation, once there is something to check. */
-    fun submit(): Pair<String, String>? {
-        if (digits.length < length) return null
-        val pin = digits.toString()
-        clear()
+    /** The PIN and its confirmation, once there is something to check. [code] has to be accepted. */
+    fun submit(code: String): Pair<String, String>? {
+        require(accepts(code))
         val previous = first
         if (confirm && previous == null) {
-            first = pin
+            first = code
             return null
         }
         first = null
-        return (previous ?: pin) to pin
+        return (previous ?: code) to code
     }
 }

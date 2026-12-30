@@ -34,11 +34,8 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.EventPriority.LOWEST
 import org.bukkit.event.Listener
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent
 import org.bukkit.event.player.PlayerGameModeChangeEvent
-import org.bukkit.inventory.Inventory
-import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
 import org.bukkit.plugin.Plugin
@@ -78,8 +75,6 @@ class PaperPlatform(override val plugin: Plugin) : ServerPlatform {
     override fun decodeItems(bytes: ByteArray): Array<ItemStack?> = ItemStack.deserializeItemsFromBytes(bytes).toList().toTypedArray()
 
     private class PaperMenu(val menu: Menu) : GameMenu {
-        override val holder: InventoryHolder get() = menu
-
         override fun set(slot: Int, item: ItemStack, action: ((ClickType) -> Unit)?) {
             if (action == null) menu.set(slot, item) else menu.set(slot, item) { action(it.type) }
         }
@@ -102,12 +97,6 @@ class PaperPlatform(override val plugin: Plugin) : ServerPlatform {
 
     override fun menu(title: Component, rows: Int): GameMenu =
         PaperMenu(requireModule<MenuModule>().create(plugin, title, rows))
-
-    override fun holderOf(inventory: Inventory): InventoryHolder? = inventory.getHolder(false)
-
-    override fun reopen(holder: InventoryHolder, player: Player) = (holder as Menu).open(player)
-
-    override fun replaced(event: InventoryCloseEvent): Boolean = event.reason == InventoryCloseEvent.Reason.OPEN_NEW
 
     override fun form(
         player: Player,

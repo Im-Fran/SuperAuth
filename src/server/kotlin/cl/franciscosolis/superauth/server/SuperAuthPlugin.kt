@@ -47,6 +47,7 @@ abstract class SuperAuthPlugin : JavaPlugin() {
         { platform.unregisterCommand(it) },
     )
     private var captcha: CaptchaPrompt? = null
+    private var pins: PinMenu? = null
     private var users: UserRepository? = null
     private var extensions: Extensions? = null
     private lateinit var scripts: ScriptStore
@@ -74,6 +75,7 @@ abstract class SuperAuthPlugin : JavaPlugin() {
 
     override fun onDisable() {
         uninstall()
+        pins?.retire()
         // Before the server saves them: nobody keeps the captcha map.
         captcha?.let { server.onlinePlayers.forEach(it::cancel) }
         if (::stash.isInitialized) server.onlinePlayers.forEach(stash::restore)
@@ -122,6 +124,7 @@ abstract class SuperAuthPlugin : JavaPlugin() {
         scripts.reload()
         if (databaseSettings() != before) logger.warning("database.* changed: it applies after a restart")
 
+        pins?.retire()
         server.onlinePlayers.filterNot { state.isAuthenticated(it.uniqueId) }.forEach {
             captcha?.cancel(it)
             platform.closeDialog(it)
@@ -164,7 +167,7 @@ abstract class SuperAuthPlugin : JavaPlugin() {
         listOf(settings.register, settings.login, settings.changePassword, settings.pin).forEach { secretCommands += it.all }
         adminCommands += settings.admin.all
         logFilter = LogFilter(secretCommands.toSet(), admin = adminCommands.toSet()).also { it.install() }
-        val pinMenu = PinMenu(auth)
+        val pinMenu = PinMenu(auth).also { pins = it }
         server.pluginManager.registerEvents(pinMenu, this)
         server.pluginManager.registerEvents(OpRevocations(ops), this)
         server.pluginManager.registerEvents(

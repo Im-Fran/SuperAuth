@@ -25,7 +25,7 @@ Está escrito en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleC
 
 ## ✨ Funciones
 
-- **Tres formas de identificarse:** un diálogo que no se cierra con Escape, un teclado PIN de 4 dígitos o comandos en el chat
+- **Tres formas de identificarse:** un diálogo que no se cierra con Escape, un PIN de 4 dígitos escrito en un yunque o comandos en el chat
 - **Captcha** dibujado en un mapa en la mano del jugador
 - **Modo premium:** sin clave para el dueño de una cuenta de Mojang
 - **AntiVPN** que rechaza Tor, proxies y VPN
@@ -99,7 +99,7 @@ Copia el que corresponda y SimpleCoreAPI a `plugins/`, y arranca el servidor.
 | Valor | Qué ve el jugador |
 |---|---|
 | `dialog` (por defecto) | Un diálogo nativo que no se cierra con Escape |
-| `gui` | Un teclado de inventario para un PIN de 4 dígitos |
+| `gui` | Un yunque donde se escribe un PIN de 4 dígitos, con el progreso en el título |
 | `commands` | Un recordatorio en el chat |
 
 `/register` sigue funcionando para quien no tenga un diálogo delante, y crea una cuenta de tipo `commands`.
@@ -111,7 +111,7 @@ Copia el que corresponda y SimpleCoreAPI a `plugins/`, y arranca el servidor.
 | `/register <clave> <clave>` | `/reg`, `/r` | Crea la cuenta |
 | `/login <clave>` | `/l` | Identifica |
 | `/changepassword <actual> <nueva>` | | Cambia la clave o el PIN y cierra las sesiones |
-| `/pin` | `/auth` | Abre el teclado del PIN |
+| `/pin` | `/auth` | Abre el yunque del PIN |
 | `/captcha [código]` | | Responde el captcha; sin código abre el diálogo o el teclado |
 
 Si otro plugin ya usa uno de esos nombres, sin identificarse solo funciona la forma `/superauth:<nombre>`.
@@ -346,7 +346,7 @@ Como el AntiVPN, **lo aplica el proxy si lo hay**: pon estas claves en su `confi
 - **Operadores:** hasta identificarse, a un operador **se le quita el OP** y se le devuelve al entrar o al salir: el servidor permite a un operador cambiar reglas del juego, leer datos o editar bloques de comandos sin ningún comando. Queda anotado en `suspended-ops.txt` por si el servidor cae. Vuelve con el mismo nivel y `bypassesPlayerLimit` de `ops.json`; si no se puede, **no vuelve** y el log pide `/op`. Un `/deop` mientras tanto se respeta; un plugin que quite el OP sin usar ese comando no se detecta. Los permisos que dé un plugin de permisos no se quitan; limítalos a cuentas identificadas.
 - **Nombre ocupado:** si alguien se conecta con tu nombre y no se identifica, al entrar desde tu última IP se le expulsa (salvo desde una IP local, que todos pueden compartir). Desde otra IP hay que esperar a que venza `auth.max-seconds`.
 - **Captcha:** frena bots genéricos, no a uno escrito contra SuperAuth: la fuente es la de Minecraft y un programa que lea el mapa puede reconocerla. Los límites de intentos siguen siendo la defensa de las claves.
-- **PIN:** son 10 000 combinaciones. Con los límites por defecto, quien cambie de IP puede probar 480 al día contra una cuenta. Usa `dialog` si eso es demasiado.
+- **PIN:** el yunque muestra los dígitos al escribirlos, así que quien vea la pantalla los lee. Son 10 000 combinaciones. Con los límites por defecto, quien cambie de IP puede probar 480 al día contra una cuenta. Usa `dialog` si eso es demasiado.
 - **Sesiones:** quien comparta la IP pública del dueño puede entrar en su cuenta durante `session.seconds`. Desactívalas con `session.enabled: false` si hay redes compartidas (colegios, cibercafés).
 - **Detrás de un proxy:** activa el reenvío de IP. Sin él todos parecen la misma IP. Los servidores no deben ser accesibles desde fuera, sobre todo con el reenvío al estilo de BungeeCord que usa Spigot, y en Velocity `log-command-executions` debe seguir en `false` para que las claves no queden en sus logs.
 

@@ -58,15 +58,13 @@ val TEXT_CATEGORIES: List<TextCategory> = listOf(
         rows = listOf(
             TextRow(
                 Material.PAPER,
-                listOf(
-                    "pin.title", "pin.usage", "pin.enter",
-                    "pin.choose", "pin.repeat", "pin.typed",
+                listOf( "pin.usage", "pin.title-enter", "pin.title-choose", "pin.enter",
+                    "pin.choose", "pin.repeat",
                 ),
             ),
             TextRow(
                 Material.BARRIER,
-                listOf(
-                    "pin.delete", "pin.confirm",
+                listOf( "pin.confirm", "pin.title-repeat",
                     "pin.wrong", "pin.mismatch",
                 ),
             ),
@@ -226,6 +224,9 @@ val TEXT_CATEGORIES: List<TextCategory> = listOf(
 
 /** Where the player reads each text of the rows, in English and in Spanish: instead of its key. */
 val TEXT_NAMES: Map<String, Pair<String, String>> = mapOf(
+    "pin.title-enter" to ("Anvil title: enter" to "Título del yunque: ingresar"),
+    "pin.title-choose" to ("Anvil title: new PIN" to "Título del yunque: PIN nuevo"),
+    "pin.title-repeat" to ("Anvil title: repeat" to "Título del yunque: repetir"),
     "register.usage" to ("How to register" to "Cómo registrarse"),
     "register.success" to ("Registered" to "Cuenta creada"),
     "dialog.register" to ("Register dialog title" to "Título del diálogo de registro"),
@@ -245,13 +246,10 @@ val TEXT_NAMES: Map<String, Pair<String, String>> = mapOf(
     "title.register-sub" to ("Subtitle after registering" to "Subtítulo al registrarse"),
     "title.login" to ("Title after logging in" to "Título al iniciar sesión"),
     "title.login-sub" to ("Subtitle after logging in" to "Subtítulo al iniciar sesión"),
-    "pin.title" to ("Keypad title" to "Título del teclado"),
     "pin.usage" to ("How to open it" to "Cómo abrirlo"),
     "pin.enter" to ("Asking for the PIN" to "Al pedir el PIN"),
     "pin.choose" to ("Choosing a PIN" to "Al elegir un PIN"),
     "pin.repeat" to ("Repeating it" to "Al repetirlo"),
-    "pin.typed" to ("Digits typed" to "Dígitos escritos"),
-    "pin.delete" to ("Delete key" to "Tecla borrar"),
     "pin.confirm" to ("Confirm key" to "Tecla confirmar"),
     "pin.wrong" to ("Wrong PIN" to "PIN incorrecto"),
     "pin.mismatch" to ("PINs differ" to "Los PIN no coinciden"),
@@ -261,7 +259,7 @@ val TEXT_NAMES: Map<String, Pair<String, String>> = mapOf(
     "captcha.code" to ("Code field" to "Campo del código"),
     "captcha.submit" to ("Check button" to "Botón de comprobar"),
     "captcha.look" to ("Close to see the map" to "Cerrar para ver el mapa"),
-    "captcha.pad" to ("Typing on the keypad" to "Al escribir en el teclado"),
+    "captcha.pad" to ("Typing in the anvil" to "Al escribir en el yunque"),
     "captcha.wrong" to ("Wrong code" to "Código incorrecto"),
     "captcha.done" to ("Nothing to solve" to "No hay captcha pendiente"),
     "error.wrong-password" to ("Wrong password" to "Clave incorrecta"),

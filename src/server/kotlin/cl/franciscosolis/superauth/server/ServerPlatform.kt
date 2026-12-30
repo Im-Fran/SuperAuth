@@ -9,10 +9,7 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.bukkit.event.Listener
 import org.bukkit.event.inventory.ClickType
-import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent
-import org.bukkit.inventory.Inventory
-import org.bukkit.inventory.InventoryHolder
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
 import org.bukkit.plugin.Plugin
@@ -30,7 +27,6 @@ interface ItemCodec {
 
 /** A chest menu of SimpleCoreAPI. */
 interface GameMenu {
-    val holder: InventoryHolder
     fun set(slot: Int, item: ItemStack, action: ((ClickType) -> Unit)? = null)
     fun paginate(buttons: List<Pair<ItemStack, (ClickType) -> Unit>>, previous: ItemStack, next: ItemStack)
 
@@ -67,14 +63,6 @@ interface ServerPlatform : ItemCodec {
     fun lore(meta: ItemMeta, lines: List<Component>)
 
     fun menu(title: Component, rows: Int): GameMenu
-    fun holderOf(inventory: Inventory): InventoryHolder?
-
-    /** Opens again the menu of [holder], which [menu] created. */
-    fun reopen(holder: InventoryHolder, player: Player)
-
-    /** Whether [event] closes an inventory only to open another one, where the server says. */
-    fun replaced(event: InventoryCloseEvent): Boolean
-
     fun form(
         player: Player,
         title: Component,
