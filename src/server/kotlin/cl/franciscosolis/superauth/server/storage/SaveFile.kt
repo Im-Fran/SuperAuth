@@ -13,10 +13,7 @@ fun ServerAuth.save(player: Player, file: YamlFile, reload: () -> Unit, change: 
     file.save()
     reload()
 }.fold(
-    {
-        messages.send(player, "config.saved")
-        true
-    },
+    { true },
     {
         plugin.logger.log(Level.WARNING, "Could not save what ${player.name} changed", it)
         messages.send(player, "error.failed")
