@@ -1,12 +1,14 @@
 package cl.franciscosolis.superauth.paper
 
+import cl.franciscosolis.superauth.paper.premium.PACKET_HANDLER
+import cl.franciscosolis.superauth.paper.premium.onNewChannel
 import io.netty.channel.ChannelHandlerContext
 import io.netty.channel.ChannelOutboundHandlerAdapter
 import io.netty.channel.ChannelPromise
-import net.kyori.adventure.key.Key
 import java.util.UUID
 import java.util.logging.Level
 import java.util.logging.Logger
+import net.kyori.adventure.key.Key
 
 private const val JOIN_PACKET = "net.minecraft.network.protocol.game.ClientboundLoginPacket"
 private const val FLAG = "onlineMode"

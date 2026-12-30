@@ -11,13 +11,15 @@ import cl.franciscosolis.simplecoreapi.spigot.modules.menu.MenuModule
 import cl.franciscosolis.simplecoreapi.spigot.modules.messaging.MessagingModule
 import cl.franciscosolis.simplecoreapi.spigot.modules.placeholder.PlaceholderModule
 import cl.franciscosolis.simplecoreapi.spigot.modules.tasks.TasksModule
-import cl.franciscosolis.superauth.server.BlockListener
-import cl.franciscosolis.superauth.server.Completer
-import cl.franciscosolis.superauth.server.Executor
 import cl.franciscosolis.superauth.server.Field
 import cl.franciscosolis.superauth.server.GameMenu
 import cl.franciscosolis.superauth.server.ServerPlatform
-import cl.franciscosolis.superauth.server.Stash
+import cl.franciscosolis.superauth.server.commands.Completer
+import cl.franciscosolis.superauth.server.commands.Executor
+import cl.franciscosolis.superauth.server.listeners.BlockListener
+import cl.franciscosolis.superauth.server.managers.Stash
+import java.util.Locale
+import kotlin.time.Duration
 import net.kyori.adventure.text.Component
 import org.bukkit.GameRule
 import org.bukkit.OfflinePlayer
@@ -35,8 +37,6 @@ import org.bukkit.event.player.PlayerGameModeChangeEvent
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
 import org.bukkit.plugin.Plugin
-import java.util.Locale
-import kotlin.time.Duration
 
 /** [ServerPlatform] with the Spigot API and the Spigot modules of SimpleCoreAPI. */
 class SpigotPlatform(override val plugin: Plugin) : ServerPlatform {

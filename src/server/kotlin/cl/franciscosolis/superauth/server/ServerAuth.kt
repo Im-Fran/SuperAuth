@@ -1,20 +1,30 @@
 package cl.franciscosolis.superauth.server
 
 import cl.franciscosolis.simplecoreapi.modules.database.Database
-import cl.franciscosolis.superauth.auth.AuthResult
-import cl.franciscosolis.superauth.auth.AuthService
 import cl.franciscosolis.superauth.api.BeforeLoginEvent
 import cl.franciscosolis.superauth.api.BeforeRegisterEvent
 import cl.franciscosolis.superauth.api.LoginReason
-import org.bukkit.Statistic
-import org.bukkit.command.CommandSender
-import org.bukkit.entity.Player
-import org.bukkit.plugin.Plugin
+import cl.franciscosolis.superauth.global.AuthResult
+import cl.franciscosolis.superauth.global.AuthService
+import cl.franciscosolis.superauth.server.languages.Messages
+import cl.franciscosolis.superauth.server.managers.AdminAction
+import cl.franciscosolis.superauth.server.managers.AuthSpawn
+import cl.franciscosolis.superauth.server.managers.Extensions
+import cl.franciscosolis.superauth.server.managers.OpGuard
+import cl.franciscosolis.superauth.server.managers.ScriptStore
+import cl.franciscosolis.superauth.server.managers.fire
+import cl.franciscosolis.superauth.server.memory.AuthState
+import cl.franciscosolis.superauth.server.memory.Profile
+import cl.franciscosolis.superauth.server.storage.Settings
 import java.util.logging.Level
 import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.DurationUnit
+import org.bukkit.Statistic
+import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
+import org.bukkit.plugin.Plugin
 
 /** What a password is being given for. */
 enum class Attempt { REGISTER, LOGIN }

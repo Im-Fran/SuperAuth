@@ -1,10 +1,10 @@
 package cl.franciscosolis.superauth.spigot
 
-import cl.franciscosolis.superauth.server.Messages
-import net.kyori.adventure.text.minimessage.MiniMessage
-import net.md_5.bungee.api.chat.ClickEvent
+import cl.franciscosolis.superauth.server.languages.Messages
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import net.kyori.adventure.text.minimessage.MiniMessage
+import net.md_5.bungee.api.chat.ClickEvent
 
 /** Spigot has no Adventure: what it is handed has to say the same. */
 class ComponentsTest {

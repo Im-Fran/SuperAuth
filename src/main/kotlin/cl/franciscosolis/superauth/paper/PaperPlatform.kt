@@ -12,16 +12,17 @@ import cl.franciscosolis.simplecoreapi.paper.modules.messaging.MessagingModule
 import cl.franciscosolis.simplecoreapi.paper.modules.placeholder.PlaceholderModule
 import cl.franciscosolis.simplecoreapi.paper.modules.tasks.TasksModule
 import cl.franciscosolis.simplecoreapi.paper.modules.text.TextModule
-import cl.franciscosolis.superauth.server.BlockListener
-import cl.franciscosolis.superauth.server.Completer
-import cl.franciscosolis.superauth.server.Executor
 import cl.franciscosolis.superauth.server.Field
 import cl.franciscosolis.superauth.server.GameMenu
-import cl.franciscosolis.superauth.server.PROOF_PROPERTY
 import cl.franciscosolis.superauth.server.ServerPlatform
-import cl.franciscosolis.superauth.server.Stash
+import cl.franciscosolis.superauth.server.commands.Completer
+import cl.franciscosolis.superauth.server.commands.Executor
+import cl.franciscosolis.superauth.server.listeners.BlockListener
+import cl.franciscosolis.superauth.server.managers.Stash
+import cl.franciscosolis.superauth.server.memory.PROOF_PROPERTY
 import io.papermc.paper.event.player.AsyncChatEvent
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent
+import kotlin.time.Duration
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
@@ -39,7 +40,6 @@ import org.bukkit.event.player.PlayerGameModeChangeEvent
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.ItemMeta
 import org.bukkit.plugin.Plugin
-import kotlin.time.Duration
 
 /** [ServerPlatform] with the Paper API and the Paper modules of SimpleCoreAPI. */
 class PaperPlatform(override val plugin: Plugin) : ServerPlatform {

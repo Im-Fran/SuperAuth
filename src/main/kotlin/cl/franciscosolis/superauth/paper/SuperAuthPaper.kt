@@ -1,5 +1,8 @@
 package cl.franciscosolis.superauth.paper
 
+import cl.franciscosolis.superauth.paper.premium.Handshake
+import cl.franciscosolis.superauth.paper.premium.PremiumLogin
+import cl.franciscosolis.superauth.paper.premium.ProfileCache
 import cl.franciscosolis.superauth.server.PremiumContext
 import cl.franciscosolis.superauth.server.ServerPlatform
 import cl.franciscosolis.superauth.server.SuperAuthPlugin

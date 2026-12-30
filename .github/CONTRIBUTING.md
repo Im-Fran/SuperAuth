@@ -15,14 +15,28 @@ Two jars end up in `build/libs/`: `SuperAuth-<version>.jar` (Paper, Velocity and
 
 ## Layout
 
-| Folder | Contents |
-|---|---|
-| `src/main/kotlin/.../auth/` | Accounts, passwords, sessions, AntiVPN and under attack mode, common to every platform |
-| `src/main/kotlin/.../proxy/` | What Velocity and BungeeCord decide the same way |
-| `src/main/kotlin/.../velocity/`, `bungee/` | Each proxy |
-| `src/server/kotlin/` | The server plugin, shared by Paper and Spigot (Bukkit API only) |
-| `src/main/kotlin/.../paper/` | What only Paper can do |
-| `src/spigot/kotlin/` | What Spigot does differently |
+Packages under `src/*/kotlin`:
+
+```
+cl/franciscosolis/superauth/
+├── global/            accounts and rules, common to every platform
+│   ├── users/ hashing/ premium/ attack/ vpnblocker/
+├── api/               events other plugins listen to
+├── server/            the server plugin, shared by Paper and Spigot (src/server)
+│   ├── commands/
+│   ├── guis/          account/ admin/ auth/
+│   ├── languages/     texts of lang/
+│   ├── listeners/
+│   ├── managers/      scripts, lobbies, operators, administration
+│   ├── memory/        what is only kept while the server runs
+│   └── storage/       config.yml and saving files
+├── paper/             what only Paper can do (premium/)
+├── spigot/            what Spigot does differently (src/spigot)
+├── proxy/             what both proxies decide the same way
+└── velocity/ bungee/  each proxy
+```
+
+A new class goes in the folder of what it does, not next to whoever uses it. Tests mirror these folders.
 
 ## Changes
 

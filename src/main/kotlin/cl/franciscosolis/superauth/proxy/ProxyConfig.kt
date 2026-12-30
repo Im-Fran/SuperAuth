@@ -1,10 +1,10 @@
 package cl.franciscosolis.superauth.proxy
 
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
-import cl.franciscosolis.superauth.auth.ANTIVPN_DEFAULTS
-import cl.franciscosolis.superauth.auth.ATTACK_DEFAULTS
-import cl.franciscosolis.superauth.auth.attackLimits
-import cl.franciscosolis.superauth.auth.databaseDefaults
+import cl.franciscosolis.superauth.global.attack.ATTACK_DEFAULTS
+import cl.franciscosolis.superauth.global.attack.attackLimits
+import cl.franciscosolis.superauth.global.databaseDefaults
+import cl.franciscosolis.superauth.global.vpnblocker.ANTIVPN_DEFAULTS
 import java.util.Locale
 
 /** `config.yml` of a proxy, read once. */

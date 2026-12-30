@@ -15,13 +15,31 @@ Spanish appears only as a translation: the `es` texts in `Messages.kt` and `Prox
 
 ## Layout
 
-| Path | What | Compiled against |
-|---|---|---|
-| `src/main/kotlin/.../{auth,proxy}` | Accounts and rules, platform independent | every jar |
-| `src/server/kotlin` | Everything Paper and Spigot share | Paper **and** Spigot |
-| `src/main/kotlin/.../paper` | `PaperPlatform` and what only Paper can do | Paper |
-| `src/spigot/kotlin` | `SpigotPlatform` | Spigot |
-| `src/main/kotlin/.../{velocity,bungee}` | Each proxy | each proxy |
+The source sets say what each folder is compiled against: `src/main` (every jar, and `paper/` and the
+proxies against their platform), `src/server` (Paper **and** Spigot), `src/spigot` (Spigot). The
+packages follow the structure of the original
+[TheProgramSrc/SuperAuth](https://github.com/TheProgramSrc/SuperAuth):
+
+```
+cl/franciscosolis/superauth/
+├── global/            accounts and rules, common to every platform
+│   ├── users/ hashing/ premium/ attack/ vpnblocker/
+├── api/               events other plugins listen to
+├── server/            the server plugin, shared by Paper and Spigot (src/server)
+│   ├── commands/
+│   ├── guis/          account/ admin/ auth/
+│   ├── languages/     texts of lang/
+│   ├── listeners/
+│   ├── managers/      scripts, lobbies, operators, administration
+│   ├── memory/        what is only kept while the server runs
+│   └── storage/       config.yml and saving files
+├── paper/             what only Paper can do (premium/)
+├── spigot/            what Spigot does differently (src/spigot)
+├── proxy/             what both proxies decide the same way
+└── velocity/ bungee/  each proxy
+```
+
+A new class goes in the folder of what it does, not next to whoever uses it. Tests mirror these folders.
 
 - A new server feature goes in `src/server` unless Spigot cannot do it. There, only the Bukkit API:
   what differs goes through `ServerPlatform`. If it cannot be done on Spigot, it is Paper-only, and

@@ -4,6 +4,7 @@ import cl.franciscosolis.superauth.server.PremiumContext
 import cl.franciscosolis.superauth.server.ServerPlatform
 import cl.franciscosolis.superauth.server.SuperAuthPlugin
 
+
 /**
  * Backend side on Spigot. Premium mode without a proxy and faces in the player list need Paper;
  * behind a proxy, premium mode works the same.
