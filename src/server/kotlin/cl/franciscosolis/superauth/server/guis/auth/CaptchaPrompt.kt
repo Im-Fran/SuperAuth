@@ -33,7 +33,7 @@ import org.bukkit.map.MapView
 
 /**
  * The captcha of a player who has just joined: an image on a map in their hand. It is answered with
- * the command, or by clicking with the map, which opens the dialog or the keypad of their method.
+ * the command, or by clicking with the map, which opens the dialog or the anvil of their method.
  * Neither opens by itself, since it would hide the map.
  */
 class CaptchaPrompt(private val auth: ServerAuth, private val pinMenu: PinMenu) : Listener {

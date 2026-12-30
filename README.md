@@ -15,7 +15,7 @@
 
 ## 📖 Overview
 
-On a server in offline mode anyone can join with any name. SuperAuth makes players prove that the account is theirs before they can do anything: they solve a captcha and then register or log in through a native dialog, a PIN keypad or a command.
+On a server in offline mode anyone can join with any name. SuperAuth makes players prove that the account is theirs before they can do anything: they solve a captcha and then register or log in through a native dialog, a PIN typed in an anvil or a command.
 
 It is written in Kotlin on top of [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI). On a proxy it adds premium mode, so that the owner of a Mojang account gets in without a password.
 
@@ -112,13 +112,13 @@ Copy the right one and SimpleCoreAPI to `plugins/`, then start the server.
 | `/login <password>` | `/l` | Logs in |
 | `/changepassword <current> <new>` | | Changes the password or PIN and closes the sessions |
 | `/pin` | `/auth` | Opens the PIN anvil |
-| `/captcha [code]` | | Answers the captcha; without a code it opens the dialog or keypad |
+| `/captcha [code]` | | Answers the captcha; without a code it opens the dialog or anvil |
 
 If another plugin already uses one of those names, before logging in only the `/superauth:<name>` form works.
 
 ### Captcha
 
-Before the password, the player gets a map in their hand with a 5 character code (digits only with `gui`). Clicking opens the dialog or keypad to type it, which they can close to look again; `/captcha <code>` always works. It is asked when registering and on every login (`captcha.login-probability`), but not on a resumed session. The third mistake kicks. The item they had in their hand comes back afterwards.
+Before the password, the player gets a map in their hand with a 5 character code (digits only with `gui`). Clicking opens the dialog or anvil to type it, which they can close to look again; `/captcha <code>` always works. It is asked when registering and on every login (`captcha.login-probability`), but not on a resumed session. The third mistake kicks. The item they had in their hand comes back afterwards.
 
 ---
 

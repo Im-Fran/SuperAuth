@@ -15,7 +15,7 @@
 
 ## 📖 Descripción
 
-En un servidor en modo offline cualquiera puede entrar con cualquier nombre. SuperAuth hace que cada jugador demuestre que la cuenta es suya antes de poder hacer nada: resuelve un captcha y luego se registra o inicia sesión con un diálogo nativo, un teclado PIN o un comando.
+En un servidor en modo offline cualquiera puede entrar con cualquier nombre. SuperAuth hace que cada jugador demuestre que la cuenta es suya antes de poder hacer nada: resuelve un captcha y luego se registra o inicia sesión con un diálogo nativo, un PIN en un yunque o un comando.
 
 Está escrito en Kotlin sobre [SimpleCoreAPI](https://github.com/Im-Fran/SimpleCoreAPI). Con un proxy añade el modo premium, para que el dueño de una cuenta de Mojang entre sin clave.
 
@@ -112,13 +112,13 @@ Copia el que corresponda y SimpleCoreAPI a `plugins/`, y arranca el servidor.
 | `/login <clave>` | `/l` | Identifica |
 | `/changepassword <actual> <nueva>` | | Cambia la clave o el PIN y cierra las sesiones |
 | `/pin` | `/auth` | Abre el yunque del PIN |
-| `/captcha [código]` | | Responde el captcha; sin código abre el diálogo o el teclado |
+| `/captcha [código]` | | Responde el captcha; sin código abre el diálogo o el yunque |
 
 Si otro plugin ya usa uno de esos nombres, sin identificarse solo funciona la forma `/superauth:<nombre>`.
 
 ### Captcha
 
-Antes de la clave, el jugador recibe en la mano un mapa con un código de 5 caracteres (solo cifras con `gui`). Con un clic abre el diálogo o el teclado para escribirlo, y puede cerrarlo para volver a mirar; `/captcha <código>` sirve siempre. Se pide al registrarse y en cada inicio de sesión (`captcha.login-probability`), pero no en una sesión reanudada. Al tercer error se expulsa. El objeto que tenía en la mano vuelve después.
+Antes de la clave, el jugador recibe en la mano un mapa con un código de 5 caracteres (solo cifras con `gui`). Con un clic abre el diálogo o el yunque para escribirlo, y puede cerrarlo para volver a mirar; `/captcha <código>` sirve siempre. Se pide al registrarse y en cada inicio de sesión (`captcha.login-probability`), pero no en una sesión reanudada. Al tercer error se expulsa. El objeto que tenía en la mano vuelve después.
 
 ---
 

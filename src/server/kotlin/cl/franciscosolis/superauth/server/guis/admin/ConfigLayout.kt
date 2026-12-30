@@ -49,7 +49,7 @@ val CONFIG_SECTIONS: List<Section> = listOf(
                 "auth.method", 4,
                 listOf(
                     Option(12, "dialog", Material.WRITABLE_BOOK),
-                    Option(13, "gui", Material.CHEST),
+                    Option(13, "gui", Material.ANVIL),
                     Option(14, "commands", Material.FEATHER),
                 ),
             ),
