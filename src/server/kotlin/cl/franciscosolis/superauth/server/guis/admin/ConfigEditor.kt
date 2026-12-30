@@ -116,3 +116,10 @@ fun settingNeedsOperator(key: String, old: Any?, new: Any?): Boolean = when {
     key in HARMLESS -> false
     else -> true
 }
+
+/** What a menu shows of a password: its ends, or only its first character when it has less than 6. */
+internal fun mask(secret: String): String = when {
+    secret.isEmpty() -> "••••"
+    secret.length < 6 -> "${secret.first()}••••"
+    else -> "${secret.first()}••••${secret.last()}"
+}

@@ -131,4 +131,11 @@ class ConfigEditorTest {
         // Its own, which the server knows already.
         assertEquals("login", parse("commands.login.name", "login"))
     }
+
+    @Test
+    fun `shows only the ends of a password`() {
+        assertEquals("••••", mask(""))
+        assertEquals("a••••", mask("abcde"))
+        assertEquals("a••••f", mask("abcdef"))
+    }
 }
