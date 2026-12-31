@@ -326,7 +326,7 @@ Antes de dejar entrar a alguien, SuperAuth pregunta a [relaysniff](https://githu
 | Clave | Por defecto | |
 |---|---|---|
 | `antivpn.enabled` | `true` | |
-| `antivpn.url` | `https://relaysniff-dev.franciscosolis.cl` | Es el ambiente de desarrollo: cambia a `https://relaysniff.franciscosolis.cl` cuando esté desplegado |
+| `antivpn.url` | `https://relaysniff.franciscosolis.cl` | |
 | `antivpn.block` | `tor`, `proxy`, `vpn` | También existe `hosting` |
 
 Con un proxy, la consulta la hace **el proxy**: instala SuperAuth en él y configura estas claves allí. El servidor detrás no consulta y lo avisa al arrancar.
