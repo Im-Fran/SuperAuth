@@ -1,0 +1,72 @@
+name: Discord
+
+# Announces releases in #plugin-news, and commits pushed to dev and new pull requests in #dev-progress.
+# Releases created with GITHUB_TOKEN do not trigger this: announce them from the workflow that creates them.
+# pull_request_target gives fork PRs access to the webhook. That is safe only because this
+# workflow never checks out or runs code from the PR, and reads event data through jq.
+on:
+  push:
+    branches: [dev]
+  pull_request_target:
+    types: [opened]
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_DEV_WEBHOOK }}
+        run: |
+          jq -c '
+            (if .pull_request then
+              .pull_request | {
+                title: "PR #\(.number) opened: \(.title)",
+                url: .html_url,
+                description: "by \(.user.login) · `\(.head.label)` → `\(.base.ref)`",
+                color: 2328118
+              }
+            else {
+              title: "\(.commits | length) new commit(s) on dev",
+              url: .compare,
+              description: [.commits[] | "[`\(.id[0:7])`](\(.url)) \(.message | split("\n")[0]) — \(.author.name)"] | join("\n"),
+              color: 3447003
+            } end)
+            | .title |= .[0:256] | .description |= .[0:4096]
+            | { embeds: [.], allowed_mentions: { parse: [] } }
+          ' "$GITHUB_EVENT_PATH" |
+          curl --fail-with-body -sS -H 'Content-Type: application/json' --data-binary @- "$WEBHOOK"
+
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_NEWS_WEBHOOK }}
+        run: |
+          jq -c '
+            .release as $release
+            | $release
+            | (.body // ""
+              | gsub("\r"; "")
+              | gsub("\n+## New Contributors(.|\n)*?(?=\n\\*\\*Full Changelog|$)"; "")
+              | gsub("(?<url>https://github\\.com/[^ \n]+/pull/(?<n>[0-9]+))"; "[#\(.n)](\(.url))")
+              | gsub("(?<url>https://github\\.com/[^ \n]+/compare/(?<range>[^ \n]+))"; "[\(.range)](\(.url))")
+              ) as $notes
+            | {
+                title: "SuperAuth \(.tag_name) \(if .prerelease then "pre-release" else "released" end)",
+                url: .html_url,
+                description: (if ($notes | length) > 4000
+                  then $notes[0:4000] + "…\n\n[Read the full changelog](\($release.html_url))"
+                  else $notes end),
+                color: (if .prerelease then 15844367 else 3066993 end)
+              }
+            | { embeds: [.], allowed_mentions: { parse: [] } }
+          ' "$GITHUB_EVENT_PATH" |
+          curl --fail-with-body -sS -H 'Content-Type: application/json' --data-binary @- "$WEBHOOK"
