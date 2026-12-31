@@ -167,10 +167,11 @@ class ConnectionListener(
             if (premium || passed || resumed) {
                 val (message, reason) = when {
                     premium -> "login.premium" to LoginReason.PREMIUM
-                    passed -> "login.passed" to LoginReason.PASS
+                    // Said nothing: it happens at every change of server.
+                    passed -> null to LoginReason.PASS
                     else -> "login.resumed" to LoginReason.SESSION
                 }
-                auth.messages.send(player, message)
+                message?.let { auth.messages.send(player, it) }
                 auth.authenticate(player, reason)
             } else {
                 auth.state.profiles[player.uniqueId] = Profile(registered, method.takeIf { registered }, premium = premiumAccount)

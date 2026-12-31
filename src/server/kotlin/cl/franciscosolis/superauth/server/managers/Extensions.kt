@@ -38,7 +38,8 @@ class Extensions(private val auth: ServerAuth) {
     /** [player] just got in; `null` [reason] means they registered. */
     fun after(player: Player, reason: LoginReason?) {
         if (reason == null) AfterRegisterEvent(player).fire() else AfterLoginEvent(player, reason).fire()
-        if (auth.settings.titles) {
+        // A pass arrival is a change of server, which needs no welcome.
+        if (auth.settings.titles && reason != LoginReason.PASS) {
             val key = if (reason == null) "title.register" else "title.login"
             auth.platform.title(player, auth.messages.get(key, player), auth.messages.get("$key-sub", player))
         }
