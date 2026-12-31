@@ -17,7 +17,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor
 
 /** What stays with each server: how it connects, where players log in and whom it trusts. */
 fun isLocalSetting(key: String): Boolean =
-    key.startsWith("database.") || key.startsWith("session.") || key == "auth-spawn" || key == "premium.autologin"
+    key.startsWith("database.") || key.startsWith("session.") || key.startsWith("network.") || key == "auth-spawn" || key == "premium.autologin"
 
 /**
  * Keeps `config.yml` and `lang/` the same on every server of a database. The files stay what the

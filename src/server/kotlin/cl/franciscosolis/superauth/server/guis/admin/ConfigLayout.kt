@@ -62,6 +62,7 @@ val CONFIG_SECTIONS: List<Section> = listOf(
             Control.Toggle(31, "titles.enabled", Material.NAME_TAG),
             Control.Toggle(32, "tab.show-heads", Material.PLAYER_HEAD),
             Control.Toggle(33, "premium.autologin", Material.GOLD_INGOT),
+            Control.Input(40, "network.auth-server", Material.ENDER_PEARL),
         ),
     ),
     Section(

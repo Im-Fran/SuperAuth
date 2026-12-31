@@ -149,7 +149,7 @@ class Extensions(private val auth: ServerAuth) {
     }
 
     // The proxy keeps them here until it hears they are authenticated, and needs a moment to act on it.
-    private fun connect(player: Player, server: String, tries: Int) {
+    fun connect(player: Player, server: String, tries: Int = 20) {
         auth.platform.runFor(player, 500.milliseconds) {
             // Who has not authenticated is only let into the authentication server: no need to wait.
             val unheard = auth.state.isAuthenticated(player.uniqueId) && !auth.state.proxyKnows(player.uniqueId)

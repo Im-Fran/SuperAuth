@@ -176,7 +176,8 @@ SuperAuth on the authentication server is enough while nobody can reach the othe
 
 - **Passes:** when the proxy moves a player who has authenticated, it leaves a one time pass in the database (name and IP, valid 15 seconds). The server they arrive at consumes it and lets them in, operators included. Who connects to that server directly has no pass and has to type their password, after the captcha.
 - **Shared settings:** the servers keep `config.yml` and the texts of `lang/` the same through the database, so a change made in the menus of one reaches the others in a few seconds. A change of settings starts the login of whoever is at it again; a change of texts does not. The first server to start shares its own; after that the database wins when a server starts, and a file edited by hand is shared while the server runs.
-- **Not shared:** `database.*`, `session.*`, `premium.autologin`, the place to log in and the scripts stay with each server. The proxy keeps its own configuration.
+- **Not shared:** `database.*`, `session.*`, `network.*`, `premium.autologin`, the place to log in and the scripts stay with each server. The proxy keeps its own configuration.
+- On each protected server set `network.auth-server` to the name of the authentication server: who arrives without a pass is sent there instead of being asked on the spot. Logging in there leaves a pass for the way back. Leave it empty on the authentication server itself.
 - On the protected servers leave `premium.autologin: false` and set `session.enabled: false`: with direct access, the IP of a session can be faked. Premium players arrive with a pass anyway.
 
 A pass is not a replacement for closing direct access to the servers: keep the firewall.

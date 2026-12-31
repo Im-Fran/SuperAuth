@@ -176,7 +176,8 @@ Basta con SuperAuth en el servidor de autenticación mientras nadie pueda llegar
 
 - **Pases:** cuando el proxy mueve a un jugador ya autenticado, deja en la base un pase de un solo uso (nombre e IP, válido 15 segundos). El servidor de destino lo consume y lo deja entrar, operadores incluidos. Quien se conecta directo a ese servidor no tiene pase y debe escribir su clave, después del captcha.
 - **Ajustes compartidos:** los servidores mantienen iguales `config.yml` y los textos de `lang/` a través de la base, así que un cambio hecho en los menús de uno llega a los demás en unos segundos. Un cambio de ajustes reinicia el login de quien esté en eso; uno de textos, no. El primer servidor en arrancar comparte los suyos; después, al arrancar un servidor manda la base, y un archivo editado a mano se comparte mientras el servidor está encendido.
-- **No se comparten:** `database.*`, `session.*`, `premium.autologin`, el lugar de inicio de sesión y los scripts quedan en cada servidor. El proxy mantiene su propia configuración.
+- **No se comparten:** `database.*`, `session.*`, `network.*`, `premium.autologin`, el lugar de inicio de sesión y los scripts quedan en cada servidor. El proxy mantiene su propia configuración.
+- En cada servidor protegido pon en `network.auth-server` el nombre del servidor de autenticación: quien llega sin pase es enviado ahí en vez de pedirle la clave en el sitio. Al identificarse ahí queda un pase para volver. En el propio servidor de autenticación déjalo vacío.
 - En los servidores protegidos deja `premium.autologin: false` y pon `session.enabled: false`: con acceso directo se puede falsificar la IP de una sesión. Los jugadores premium llegan igualmente con pase.
 
 El pase no reemplaza cerrar el acceso directo a los servidores: mantén el firewall.

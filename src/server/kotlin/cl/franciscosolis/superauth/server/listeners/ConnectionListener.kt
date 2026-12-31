@@ -1,5 +1,8 @@
 package cl.franciscosolis.superauth.server.listeners
 
+import kotlin.time.Duration.Companion.seconds
+import cl.franciscosolis.superauth.api.AfterRegisterEvent
+import cl.franciscosolis.superauth.api.AfterLoginEvent
 import cl.franciscosolis.superauth.global.network.Passes
 import cl.franciscosolis.superauth.api.BeforeCaptchaEvent
 import cl.franciscosolis.superauth.api.LoginReason
@@ -176,15 +179,28 @@ class ConnectionListener(
             } else {
                 auth.state.profiles[player.uniqueId] = Profile(registered, method.takeIf { registered }, premium = premiumAccount)
                 auth.spawn.hide(player)
-                auth.extensions.before(player, registered)
-                val asksCaptcha = auth.settings.captchaEnabled &&
-                    (!registered || Random.nextDouble() < auth.settings.captchaProbability) &&
-                    BeforeCaptchaEvent(player).fire()
-                if (asksCaptcha) {
-                    captcha.start(player, method) { prompt(player, method, registered, turn) }
+                val ask = {
+                    auth.extensions.before(player, registered)
+                    val asksCaptcha = auth.settings.captchaEnabled &&
+                        (!registered || Random.nextDouble() < auth.settings.captchaProbability) &&
+                        BeforeCaptchaEvent(player).fire()
+                    if (asksCaptcha) {
+                        captcha.start(player, method) { prompt(player, method, registered, turn) }
+                    } else {
+                        auth.state.passCaptcha(player.uniqueId)
+                        prompt(player, method, registered, turn)
+                    }
+                }
+                // Only behind a proxy, and not when the plugin reloads with them already here.
+                val elsewhere = auth.settings.authServer.takeIf { resume && passes != null }
+                if (elsewhere == null) {
+                    ask()
                 } else {
-                    auth.state.passCaptcha(player.uniqueId)
-                    prompt(player, method, registered, turn)
+                    auth.extensions.connect(player, elsewhere)
+                    // Still here: that server is down or the proxy does not know it.
+                    auth.platform.runFor(player, REDIRECT_WAIT) {
+                        if (auth.state.isTurn(uuid, turn) && !auth.state.isAuthenticated(uuid)) ask()
+                    }
                 }
             }
         }
@@ -198,6 +214,23 @@ class ConnectionListener(
             val late = auth.state.isTurn(uuid, turn) && !auth.state.isAuthenticated(uuid)
             if (late) auth.platform.kick(player, auth.messages.get("kick.timeout", player))
         }
+    }
+
+    // Who just proved their password here may go on to a protected server, also through a proxy
+    // without SuperAuth. Not who got in by session or premium: those trust the address or the proxy.
+    @EventHandler
+    fun onLoggedIn(event: AfterLoginEvent) {
+        if (event.reason == LoginReason.PASSWORD) issuePass(event.player)
+    }
+
+    @EventHandler
+    fun onRegistered(event: AfterRegisterEvent) = issuePass(event.player)
+
+    private fun issuePass(player: Player) {
+        val passes = passes ?: return
+        val name = player.name
+        val ip = player.ip
+        auth.background { passes.issue(name, ip) }
     }
 
     // ponytail: the proxy writes the pass while they connect; look a few times in case it is late.
@@ -230,5 +263,6 @@ class ConnectionListener(
     private companion object {
         const val PASS_CHECKS = 3
         const val PASS_WAIT = 100L
+        val REDIRECT_WAIT = 3.seconds
     }
 }
