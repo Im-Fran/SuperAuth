@@ -1,5 +1,7 @@
 package cl.franciscosolis.superauth.server
 
+import cl.franciscosolis.superauth.server.storage.NetworkSync
+import cl.franciscosolis.superauth.global.network.Passes
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.database.Database
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
@@ -93,6 +95,7 @@ abstract class SuperAuthPlugin : JavaPlugin() {
         private set
     private lateinit var database: Database
     private lateinit var databaseType: String
+    private lateinit var messages: Messages
 
     /** What has to be in place before anyone joins. */
     protected open fun install() {}
@@ -126,6 +129,8 @@ abstract class SuperAuthPlugin : JavaPlugin() {
             platform.registerPlaceholders("superauth") { player, params ->
                 player?.let { placeholder(state, it.uniqueId, params) }
             }
+            // Only MySQL can be shared by several servers.
+            if (databaseType == "mysql") NetworkSync(platform, database, config, ::reload) { messages.reload() }.start()
             install()
             start()
         }.onFailure(::shutdown)
@@ -189,7 +194,8 @@ abstract class SuperAuthPlugin : JavaPlugin() {
         val attackMode = AttackModeStore(database)
         val sessions = SessionStore(database, settings.session)
         val service = AuthService(users, AttemptLimiter(database, settings.limits), sessions, settings.passwordLength)
-        val auth = ServerAuth(platform, service, state, settings, Messages(platform, settings.language), database, scripts, ops, spawn)
+        val messages = Messages(platform, settings.language).also { this.messages = it }
+        val auth = ServerAuth(platform, service, state, settings, messages, database, scripts, ops, spawn)
         extensions?.stop()
         extensions = auth.extensions
         // Before the commands exist, so that no password is ever logged.
@@ -205,7 +211,11 @@ abstract class SuperAuthPlugin : JavaPlugin() {
         )
         val captcha = CaptchaPrompt(auth, pinMenu).also { this.captcha = it }
         server.pluginManager.registerEvents(captcha, this)
-        val connections = ConnectionListener(auth, pinMenu, DialogPrompt(auth), captcha, backendAntiVpn(), backendGate(settings, attackMode), verified)
+        // Behind a proxy, who already authenticated arrives with a pass of it.
+        val passes = if (platform.behindProxy) Passes(database) else null
+        val connections = ConnectionListener(
+            auth, pinMenu, DialogPrompt(auth), captcha, backendAntiVpn(), backendGate(settings, attackMode), verified, passes,
+        )
         server.pluginManager.registerEvents(connections, this)
         val authCommands = AuthCommands(auth, pinMenu, captcha, registry).also { it.register() }
         val requests = PremiumRequests(database)

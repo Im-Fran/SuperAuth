@@ -24,6 +24,7 @@ packages follow the structure of the original
 cl/franciscosolis/superauth/
 ├── global/            accounts and rules, common to every platform
 │   ├── users/ hashing/ premium/ attack/ vpnblocker/
+│   ├── network/   what servers of one database share
 ├── api/               events other plugins listen to
 ├── server/            the server plugin, shared by Paper and Spigot (src/server)
 │   ├── commands/

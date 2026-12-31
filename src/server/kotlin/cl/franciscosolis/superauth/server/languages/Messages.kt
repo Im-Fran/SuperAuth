@@ -27,6 +27,9 @@ class Messages(
         forced ?: Locale.ENGLISH,
     )
 
+    /** Reads the files of `lang/` again. */
+    fun reload() = translations.reload()
+
     /** The language [viewer] reads. */
     fun locale(viewer: CommandSender): Locale = forced ?: platform.locale(viewer) ?: translations.defaultLocale
 
@@ -93,6 +96,7 @@ class Messages(
             "login.usage" to "<yellow>Log in with /{command} \\<password>",
             "login.success" to "<green>Logged in.",
             "login.resumed" to "<green>Your session is still open.",
+            "login.passed" to "<green>You already logged in on this network.",
             "login.premium" to "<green>Premium account verified.",
             "change.usage" to "<yellow>Use /{command} \\<current> \\<new>",
             "change.success" to "<green>Password changed.",
@@ -567,6 +571,7 @@ class Messages(
             "login.usage" to "<yellow>Identifícate con /{command} \\<clave>",
             "login.success" to "<green>Sesión iniciada.",
             "login.resumed" to "<green>Tu sesión sigue abierta.",
+            "login.passed" to "<green>Ya iniciaste sesión en esta red.",
             "login.premium" to "<green>Cuenta premium verificada.",
             "change.usage" to "<yellow>Usa /{command} \\<actual> \\<nueva>",
             "change.success" to "<green>Clave cambiada.",

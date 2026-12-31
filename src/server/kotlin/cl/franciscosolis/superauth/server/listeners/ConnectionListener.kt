@@ -1,5 +1,6 @@
 package cl.franciscosolis.superauth.server.listeners
 
+import cl.franciscosolis.superauth.global.network.Passes
 import cl.franciscosolis.superauth.api.BeforeCaptchaEvent
 import cl.franciscosolis.superauth.api.LoginReason
 import cl.franciscosolis.superauth.global.JoinRefusal
@@ -40,6 +41,8 @@ private data class Join(
     /** Gets in without a password. */
     val premium: Boolean,
     val resumed: Boolean,
+    /** Sent by the proxy, which saw them authenticate. */
+    val passed: Boolean,
     val premiumAccount: Boolean,
 )
 
@@ -55,6 +58,8 @@ class ConnectionListener(
     private val gate: AttackGate?,
     /** Who Mojang verified on this server, without a proxy. */
     private val verified: VerifiedLogins = VerifiedLogins(),
+    /** `null` without a proxy. */
+    private val passes: Passes? = null,
 ) : Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -151,15 +156,22 @@ class ConnectionListener(
                     premium = isPremiumLogin(auth.settings.premiumAutologin, user, mojang),
                     premiumAccount = user?.premium == true,
                     resumed = resumable && resume(name, ip),
+                    // Operators too: the proxy vouches for who they are, not just for their address.
+                    passed = resume && user != null && arrived(name, ip),
                 )
             },
             failed = { auth.platform.kick(player, auth.messages.get("kick.unavailable", player)) },
-        ) { (registered, method, premium, resumed, premiumAccount) ->
+        ) { (registered, method, premium, resumed, passed, premiumAccount) ->
             // An administrator may have let them in while the database answered.
             if (auth.state.isAuthenticated(player.uniqueId)) return@async
-            if (premium || resumed) {
-                auth.messages.send(player, if (premium) "login.premium" else "login.resumed")
-                auth.authenticate(player, if (premium) LoginReason.PREMIUM else LoginReason.SESSION)
+            if (premium || passed || resumed) {
+                val (message, reason) = when {
+                    premium -> "login.premium" to LoginReason.PREMIUM
+                    passed -> "login.passed" to LoginReason.PASS
+                    else -> "login.resumed" to LoginReason.SESSION
+                }
+                auth.messages.send(player, message)
+                auth.authenticate(player, reason)
             } else {
                 auth.state.profiles[player.uniqueId] = Profile(registered, method.takeIf { registered }, premium = premiumAccount)
                 auth.spawn.hide(player)
@@ -187,6 +199,16 @@ class ConnectionListener(
         }
     }
 
+    // ponytail: the proxy writes the pass while they connect; look a few times in case it is late.
+    private fun arrived(name: String, ip: String): Boolean {
+        val passes = passes ?: return false
+        repeat(PASS_CHECKS - 1) {
+            if (passes.consume(name, ip)) return true
+            Thread.sleep(PASS_WAIT)
+        }
+        return passes.consume(name, ip)
+    }
+
     private fun prompt(player: Player, method: AuthMethod, registered: Boolean, turn: Long) {
         auth.extensions.during(player, registered)
         when (method) {
@@ -202,5 +224,10 @@ class ConnectionListener(
         val command = if (registered) auth.settings.login else auth.settings.register
         auth.messages.send(player, if (registered) "login.usage" else "register.usage", mapOf("command" to command.name))
         auth.platform.runFor(player, auth.settings.reminder) { remind(player, registered, turn) }
+    }
+
+    private companion object {
+        const val PASS_CHECKS = 3
+        const val PASS_WAIT = 100L
     }
 }

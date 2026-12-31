@@ -33,7 +33,7 @@ val TEXT_CATEGORIES: List<TextCategory> = listOf(
             TextRow(
                 Material.TRIPWIRE_HOOK,
                 listOf(
-                    "login.usage", "login.success", "login.resumed",
+                    "login.usage", "login.success", "login.resumed", "login.passed",
                     "login.premium", "login.forced", "dialog.login",
                     "dialog.submit-login", "dialog.password",
                 ),
@@ -235,6 +235,7 @@ val TEXT_NAMES: Map<String, Pair<String, String>> = mapOf(
     "login.usage" to ("How to log in" to "Cómo iniciar sesión"),
     "login.success" to ("Logged in" to "Sesión iniciada"),
     "login.resumed" to ("Session still open" to "La sesión sigue abierta"),
+    "login.passed" to ("Arrived from the network" to "Llega desde la red"),
     "login.premium" to ("Premium verified" to "Premium verificado"),
     "login.forced" to ("Let in by staff" to "Entrada forzada por el equipo"),
     "dialog.login" to ("Login dialog title" to "Título del diálogo de inicio"),

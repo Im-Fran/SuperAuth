@@ -6,7 +6,7 @@ import org.bukkit.event.Event
 import org.bukkit.event.HandlerList
 
 /** How a player got in. */
-enum class LoginReason { PASSWORD, SESSION, PREMIUM, ADMIN }
+enum class LoginReason { PASSWORD, SESSION, PREMIUM, ADMIN, PASS }
 
 /** A `Before` event: cancelling it stops what is about to happen. */
 abstract class CancellableAuthEvent(val player: Player) : Event(), Cancellable {
