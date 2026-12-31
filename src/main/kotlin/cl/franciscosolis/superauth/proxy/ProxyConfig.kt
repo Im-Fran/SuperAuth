@@ -1,16 +1,18 @@
 package cl.franciscosolis.superauth.proxy
 
 import cl.franciscosolis.simplecoreapi.modules.files.YamlFile
-import cl.franciscosolis.superauth.auth.ANTIVPN_DEFAULTS
-import cl.franciscosolis.superauth.auth.ATTACK_DEFAULTS
-import cl.franciscosolis.superauth.auth.attackLimits
-import cl.franciscosolis.superauth.auth.databaseDefaults
+import cl.franciscosolis.superauth.global.attack.ATTACK_DEFAULTS
+import cl.franciscosolis.superauth.global.attack.attackLimits
+import cl.franciscosolis.superauth.global.databaseDefaults
+import cl.franciscosolis.superauth.global.vpnblocker.ANTIVPN_DEFAULTS
 import java.util.Locale
 
 /** `config.yml` of a proxy, read once. */
 class ProxySettings(config: YamlFile) {
 
-    val language: Locale = Locale.forLanguageTag(config.getString("language", "es")!!)
+    /** The language of everyone, or `null` to give each player that of their client. */
+    val language: Locale? = config.getString("language", "auto")!!
+        .takeUnless { it.equals("auto", ignoreCase = true) }?.let(Locale::forLanguageTag)
     /** The server players stay on until they authenticate. The proxy does not start without it. */
     val authServer: String? = config.getString("auth-server", "")!!.ifBlank { null }
     val requirePermission: Boolean = config.getBoolean("premium.require-permission", false)
@@ -18,7 +20,7 @@ class ProxySettings(config: YamlFile) {
 
     companion object {
         val DEFAULTS: Map<String, Any> = databaseDefaults("mysql") + ANTIVPN_DEFAULTS + ATTACK_DEFAULTS + mapOf(
-            "language" to "es",
+            "language" to "auto",
             "auth-server" to "",
             "premium.require-permission" to false,
         )
@@ -37,10 +39,10 @@ fun authServerProblem(authServer: String?, servers: Collection<String>): String?
 
 val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
     Locale.ENGLISH to mapOf(
-        "premium.warning" to "<yellow>Premium mode skips the password, but CHANGES your UUID: your inventory and data do not " +
+        "premium.warning" to "<yellow>Premium mode skips the password, but changes your UUID: your inventory and data do not " +
             "come along. Without the Mojang account of this name you will not pass the check. Type /premium confirm",
         "premium.verify" to "<yellow>Join again within 5 minutes so that Mojang can verify your account.",
-        "cracked.warning" to "<yellow>You will use your password again, and your UUID CHANGES: your inventory and data do not " +
+        "cracked.warning" to "<yellow>You will use your password again, and your UUID changes: your inventory and data do not " +
             "come along. Type /cracked confirm",
         "cracked.done" to "<yellow>Premium mode is off. Join again.",
         "proxy.not-authenticated" to "<red>Log in first.",
@@ -57,10 +59,10 @@ val PROXY_TEXTS: Map<Locale, Map<String, String>> = mapOf(
         "kick.attack-queue" to "<yellow>Queue: you are number {position}. Join again within {seconds} seconds to keep your turn.",
     ),
     Locale.forLanguageTag("es") to mapOf(
-        "premium.warning" to "<yellow>El modo premium no pide clave, pero CAMBIA tu UUID: tu inventario y tus datos no te " +
+        "premium.warning" to "<yellow>El modo premium no pide clave, pero cambia tu UUID: tu inventario y tus datos no te " +
             "siguen. Sin la cuenta de Mojang de este nombre no pasarás la verificación. Escribe /premium confirm",
         "premium.verify" to "<yellow>Vuelve a entrar antes de 5 minutos para que Mojang verifique tu cuenta.",
-        "cracked.warning" to "<yellow>Volverás a usar tu clave, y tu UUID CAMBIA: tu inventario y tus datos no te siguen. " +
+        "cracked.warning" to "<yellow>Volverás a usar tu clave, y tu UUID cambia: tu inventario y tus datos no te siguen. " +
             "Escribe /cracked confirm",
         "cracked.done" to "<yellow>Modo premium desactivado. Vuelve a entrar.",
         "proxy.not-authenticated" to "<red>Primero inicia sesión.",

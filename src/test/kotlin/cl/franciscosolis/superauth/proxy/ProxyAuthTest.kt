@@ -1,12 +1,12 @@
 package cl.franciscosolis.superauth.proxy
 
-import cl.franciscosolis.superauth.auth.AuthMethod
-import cl.franciscosolis.superauth.auth.PremiumRequests
-import cl.franciscosolis.superauth.auth.Reply
-import cl.franciscosolis.superauth.auth.User
-import cl.franciscosolis.superauth.auth.UserRepository
-import cl.franciscosolis.superauth.auth.testDatabase
-import org.junit.jupiter.api.io.TempDir
+import cl.franciscosolis.superauth.global.premium.PremiumRequests
+import cl.franciscosolis.superauth.global.premium.Reply
+import cl.franciscosolis.superauth.global.testDatabase
+import cl.franciscosolis.superauth.global.users.AuthMethod
+import cl.franciscosolis.superauth.global.users.User
+import cl.franciscosolis.superauth.global.users.UserRepository
+import cl.franciscosolis.superauth.server.playtime
 import java.io.File
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import org.junit.jupiter.api.io.TempDir
 
 class ProxyAuthTest {
 

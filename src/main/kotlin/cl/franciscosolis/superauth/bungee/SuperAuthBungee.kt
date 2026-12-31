@@ -10,18 +10,23 @@ import cl.franciscosolis.simplecoreapi.modules.database.Database
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
 import cl.franciscosolis.simplecoreapi.modules.translations.Translations
 import cl.franciscosolis.simplecoreapi.modules.translations.TranslationsModule
-import cl.franciscosolis.superauth.auth.AntiVpn
-import cl.franciscosolis.superauth.auth.AttackGate
-import cl.franciscosolis.superauth.auth.AttackModeStore
-import cl.franciscosolis.superauth.auth.PremiumRequests
-import cl.franciscosolis.superauth.auth.UserRepository
-import cl.franciscosolis.superauth.auth.antiVpn
-import cl.franciscosolis.superauth.auth.attackGate
-import cl.franciscosolis.superauth.auth.openDatabase
+import cl.franciscosolis.superauth.global.attack.AttackGate
+import cl.franciscosolis.superauth.global.attack.AttackModeStore
+import cl.franciscosolis.superauth.global.attack.attackGate
+import cl.franciscosolis.superauth.global.openDatabase
+import cl.franciscosolis.superauth.global.premium.PremiumRequests
+import cl.franciscosolis.superauth.global.users.UserRepository
+import cl.franciscosolis.superauth.global.vpnblocker.AntiVpn
+import cl.franciscosolis.superauth.global.vpnblocker.antiVpn
 import cl.franciscosolis.superauth.proxy.BUNGEE_TEXTS
 import cl.franciscosolis.superauth.proxy.ProxyAuth
 import cl.franciscosolis.superauth.proxy.ProxySettings
 import cl.franciscosolis.superauth.proxy.authServerProblem
+import java.net.InetSocketAddress
+import java.util.Locale
+import java.util.Optional
+import java.util.concurrent.CompletableFuture
+import java.util.logging.Level
 import net.md_5.bungee.api.CommandSender
 import net.md_5.bungee.api.chat.BaseComponent
 import net.md_5.bungee.api.connection.ProxiedPlayer
@@ -35,10 +40,6 @@ import net.md_5.bungee.api.plugin.Listener
 import net.md_5.bungee.api.plugin.Plugin
 import net.md_5.bungee.event.EventHandler
 import net.md_5.bungee.event.EventPriority
-import java.net.InetSocketAddress
-import java.util.Optional
-import java.util.concurrent.CompletableFuture
-import java.util.logging.Level
 
 /** Proxy side: premium mode. It shares the database with the backend servers, so it needs MySQL. */
 class SuperAuthBungee : Plugin(), Listener {
@@ -65,7 +66,7 @@ class SuperAuthBungee : Plugin(), Listener {
         database = openDatabase(this, config, dataFolder)
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
         gate = attackGate(settings.attack, AttackModeStore(database), logger::warning)
-        translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language)
+        translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language ?: Locale.ENGLISH)
         authServerProblem(settings.authServer, proxy.servers.keys)?.let { error(it) }
         proxy.pluginManager.registerListener(this, this)
         requireModule<MessagingModule>().listen(this, "auth") { player, source, _ ->
@@ -179,7 +180,7 @@ class SuperAuthBungee : Plugin(), Listener {
     }
 
     private fun text(viewer: CommandSender?, key: String, values: Map<String, String> = emptyMap()): BaseComponent =
-        requireModule<TextModule>().translate(translations, viewer ?: proxy.console, key, values)
+        requireModule<TextModule>().translate(translations, viewer?.takeIf { settings.language == null } ?: proxy.console, key, values)
 
     private fun say(viewer: CommandSender, key: String) = viewer.sendMessage(text(viewer, key))
 }

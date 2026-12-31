@@ -1,26 +1,26 @@
-## Qué cambia
+## What changes
 
-<!-- Una o dos frases: qué se comporta distinto después de este PR. -->
+<!-- One or two sentences: what behaves differently after this PR. -->
 
-## Por qué
+## Why
 
-<!-- El problema que resuelve. Enlaza el issue: Closes #123 -->
+<!-- The problem it solves. Link the issue: Closes #123 -->
 
-## Cómo
+## How
 
-<!-- El enfoque y lo que habría que adivinar al revisarlo. -->
+<!-- The approach, and what a reviewer would have to guess. -->
 
-## Pruebas
+## Tests
 
-- [ ] `./gradlew build` pasa
-- [ ] Probado en un servidor real (indica Paper, Velocity o BungeeCord y la versión)
+- [ ] `./gradlew build` passes
+- [ ] Tried on a real server (say Paper, Spigot, Velocity or BungeeCord, and the version)
 
-## Capturas
+## Screenshots
 
-<!-- Si cambia algo que se ve en el juego. -->
+<!-- If something visible in the game changes. -->
 
 ## Checklist
 
-- [ ] Commits en Conventional Commits y firmados
-- [ ] README actualizado si cambia el comportamiento o la configuración
-- [ ] Sin claves, IPs reales ni archivos de servidor en el diff
+- [ ] Signed Conventional Commits, in English
+- [ ] Both READMEs updated if behaviour or configuration changes
+- [ ] No passwords, real IPs or server files in the diff

@@ -1,12 +1,13 @@
 package cl.franciscosolis.superauth.proxy
 
-import cl.franciscosolis.superauth.auth.AttackGate
-import cl.franciscosolis.superauth.auth.PremiumRequests
-import cl.franciscosolis.superauth.auth.Reply
-import cl.franciscosolis.superauth.auth.changePremium
-import cl.franciscosolis.superauth.auth.UserRepository
-import cl.franciscosolis.superauth.auth.Verdict
-import cl.franciscosolis.superauth.auth.mayEvict
+import cl.franciscosolis.superauth.global.attack.AttackGate
+import cl.franciscosolis.superauth.global.attack.Verdict
+import cl.franciscosolis.superauth.global.mayEvict
+import cl.franciscosolis.superauth.global.premium.PremiumRequests
+import cl.franciscosolis.superauth.global.premium.Reply
+import cl.franciscosolis.superauth.global.premium.changePremium
+import cl.franciscosolis.superauth.global.users.UserRepository
+import cl.franciscosolis.superauth.server.playtime
 import java.net.InetAddress
 import java.util.Collections
 import java.util.IdentityHashMap

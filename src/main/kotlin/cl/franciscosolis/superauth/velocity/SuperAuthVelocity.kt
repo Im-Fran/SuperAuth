@@ -10,14 +10,14 @@ import cl.franciscosolis.simplecoreapi.velocity.modules.files.yaml
 import cl.franciscosolis.simplecoreapi.velocity.modules.messaging.MessagingModule
 import cl.franciscosolis.simplecoreapi.velocity.modules.text.TextModule
 import cl.franciscosolis.simplecoreapi.velocity.modules.translations.open
-import cl.franciscosolis.superauth.auth.AntiVpn
-import cl.franciscosolis.superauth.auth.AttackGate
-import cl.franciscosolis.superauth.auth.AttackModeStore
-import cl.franciscosolis.superauth.auth.PremiumRequests
-import cl.franciscosolis.superauth.auth.UserRepository
-import cl.franciscosolis.superauth.auth.antiVpn
-import cl.franciscosolis.superauth.auth.attackGate
-import cl.franciscosolis.superauth.auth.openDatabase
+import cl.franciscosolis.superauth.global.attack.AttackGate
+import cl.franciscosolis.superauth.global.attack.AttackModeStore
+import cl.franciscosolis.superauth.global.attack.attackGate
+import cl.franciscosolis.superauth.global.openDatabase
+import cl.franciscosolis.superauth.global.premium.PremiumRequests
+import cl.franciscosolis.superauth.global.users.UserRepository
+import cl.franciscosolis.superauth.global.vpnblocker.AntiVpn
+import cl.franciscosolis.superauth.global.vpnblocker.antiVpn
 import cl.franciscosolis.superauth.proxy.PROXY_TEXTS
 import cl.franciscosolis.superauth.proxy.ProxyAuth
 import cl.franciscosolis.superauth.proxy.ProxySettings
@@ -36,10 +36,11 @@ import com.velocitypowered.api.event.proxy.ProxyInitializeEvent
 import com.velocitypowered.api.plugin.annotation.DataDirectory
 import com.velocitypowered.api.proxy.Player
 import com.velocitypowered.api.proxy.ProxyServer
+import java.nio.file.Path
+import java.util.Locale
+import kotlin.jvm.optionals.getOrNull
 import net.kyori.adventure.text.Component
 import org.slf4j.Logger
-import java.nio.file.Path
-import kotlin.jvm.optionals.getOrNull
 
 /** Proxy side: premium mode. It shares the database with the backend servers, so it needs MySQL. */
 class SuperAuthVelocity @Inject constructor(
@@ -71,7 +72,7 @@ class SuperAuthVelocity @Inject constructor(
         database = openDatabase(this, config, dataDirectory.toFile())
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
         gate = attackGate(settings.attack, AttackModeStore(database), logger::warn)
-        translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language)
+        translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language ?: Locale.ENGLISH)
         authServerProblem(settings.authServer, server.allServers.map { it.serverInfo.name })?.let { error(it) }
         requireModule<MessagingModule>().listen(this, "auth") { source, _ ->
             if (source.serverInfo.name == settings.authServer) auth.authenticate(source.player)
@@ -171,7 +172,7 @@ class SuperAuthVelocity @Inject constructor(
     }
 
     private fun text(viewer: CommandSource?, key: String, values: Map<String, String> = emptyMap()): Component =
-        requireModule<TextModule>().translate(translations, viewer ?: server.consoleCommandSource, key, values)
+        requireModule<TextModule>().translate(translations, viewer?.takeIf { settings.language == null } ?: server.consoleCommandSource, key, values)
 
     private fun say(viewer: CommandSource, key: String) = viewer.sendMessage(text(viewer, key))
 

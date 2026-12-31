@@ -1,0 +1,50 @@
+name: SuperAuth
+version: '${version}'
+main: cl.franciscosolis.superauth.spigot.SuperAuthSpigot
+api-version: '26.3'
+description: Secure your users and server
+authors: [ Im-Fran ]
+depend: [ SimpleCoreAPI ]
+softdepend: [ PlaceholderAPI ]
+
+permissions:
+  superauth.admin.*:
+    description: Everything in /superauth
+    default: op
+    children:
+      superauth.admin.info: true
+      superauth.admin.reload: true
+      superauth.admin.unregister: true
+      superauth.admin.forcelogin: true
+      superauth.admin.setpassword: true
+      superauth.admin.premium: true
+      superauth.admin.cracked: true
+      superauth.admin.migrate: true
+      superauth.admin.attack: true
+      superauth.admin.scripts: true
+      superauth.admin.lobby: true
+      superauth.admin.config: true
+  superauth.admin.info:
+    default: op
+  superauth.admin.reload:
+    default: op
+  superauth.admin.unregister:
+    default: op
+  superauth.admin.forcelogin:
+    default: op
+  superauth.admin.setpassword:
+    default: op
+  superauth.admin.premium:
+    default: op
+  superauth.admin.cracked:
+    default: op
+  superauth.admin.migrate:
+    default: op
+  superauth.admin.attack:
+    default: op
+  superauth.admin.scripts:
+    default: op
+  superauth.admin.lobby:
+    default: op
+  superauth.admin.config:
+    default: op
