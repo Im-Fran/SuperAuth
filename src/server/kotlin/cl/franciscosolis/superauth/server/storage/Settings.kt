@@ -53,6 +53,8 @@ class Settings(config: YamlFile) {
     val method: AuthMethod = parseMethod(config.getString("auth.method", "dialog")!!)
     /** Only safe when nothing but the proxy can reach this server. */
     val premiumAutologin: Boolean = config.getBoolean("premium.autologin", false)
+    /** Where a server of a network sends who arrives unauthenticated; `null` to ask them here. */
+    val authServer: String? = config.getString("network.auth-server", "")!!.trim().ifEmpty { null }
     val captchaEnabled: Boolean = config.getBoolean("captcha.enabled", true)
     /** Of asking for it when logging in. Registering always does. */
     val captchaProbability: Double = config.getDouble("captcha.login-probability", 1.0)
@@ -94,6 +96,7 @@ class Settings(config: YamlFile) {
             "auth.reminder-seconds" to 3,
             "ip.block-changes" to false,
             "premium.autologin" to false,
+            "network.auth-server" to "",
             "titles.enabled" to true,
             "tab.show-heads" to true,
             "captcha.enabled" to true,

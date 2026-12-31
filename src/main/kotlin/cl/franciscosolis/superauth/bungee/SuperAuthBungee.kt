@@ -1,5 +1,6 @@
 package cl.franciscosolis.superauth.bungee
 
+import cl.franciscosolis.superauth.global.network.Passes
 import cl.franciscosolis.simplecoreapi.bungee.modules.command.CommandModule
 import cl.franciscosolis.simplecoreapi.bungee.modules.files.yaml
 import cl.franciscosolis.simplecoreapi.bungee.modules.messaging.MessagingModule
@@ -49,6 +50,7 @@ class SuperAuthBungee : Plugin(), Listener {
     private lateinit var auth: ProxyAuth
     private lateinit var translations: Translations
     private var antiVpn: AntiVpn? = null
+    private lateinit var passes: Passes
     private lateinit var gate: AttackGate
 
     override fun onEnable() {
@@ -65,6 +67,7 @@ class SuperAuthBungee : Plugin(), Listener {
         antiVpn = antiVpn(config, logger::warning)
         database = openDatabase(this, config, dataFolder)
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
+        passes = Passes(database)
         gate = attackGate(settings.attack, AttackModeStore(database), logger::warning)
         translations = requireModule<TranslationsModule>().open(this, BUNGEE_TEXTS, settings.language ?: Locale.ENGLISH)
         authServerProblem(settings.authServer, proxy.servers.keys)?.let { error(it) }
@@ -149,7 +152,15 @@ class SuperAuthBungee : Plugin(), Listener {
         val player = event.player
         val only = settings.authServer
         if (player.server == null && only != null && !auth.isAuthenticated(player)) proxy.getServerInfo(only)?.let(event::setTarget)
-        if (!auth.mayConnect(player, event.target.name, only)) event.isCancelled = true
+        if (!auth.mayConnect(player, event.target.name, only)) {
+            event.isCancelled = true
+        } else if (player.server != null && auth.isAuthenticated(player)) {
+            // So that the server they go to does not ask again.
+            val ip = (player.socketAddress as InetSocketAddress).address.hostAddress
+            database.async { passes.issue(player.name, ip) }.whenComplete { _, error ->
+                if (error != null) logger.log(Level.SEVERE, "Could not send ${player.name} with a pass", error)
+            }
+        }
     }
 
     // The proxy's own commands are refused; the rest go to the backend, which filters them.

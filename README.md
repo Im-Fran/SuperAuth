@@ -141,7 +141,7 @@ To set it up:
 - On the authentication server, `premium.autologin: true`. It is off by default: if anyone can reach the server without going through a BungeeCord style proxy, they can impersonate a premium player.
 - On the proxy, `auth-server` with the name of that server. **It is mandatory: without it the proxy does not start.**
 
-Until they log in, the player can only be on `auth-server`. SuperAuth on the authentication server is enough; if you install it on others, they ask for the password unless a session is open (operators, always).
+Until they log in, the player can only be on `auth-server`. SuperAuth on the authentication server is enough; to protect the others too, see [Protecting more servers of a network](#-protecting-more-servers-of-a-network).
 
 Proxy configuration (`config.yml`):
 
@@ -167,6 +167,20 @@ On a Paper server with `online-mode=false` and no proxy, with `premium.autologin
 - It uses internal classes of Paper: tried with 26.3. If a new version changes them, it says so in the log on startup and premium accounts use their password again.
 - It does not work for Bedrock (Geyser).
 - The idea comes from [FastLogin](https://github.com/TuxCoding/FastLogin) (MIT); SuperAuth does not use its code or need it, and you should not install both.
+
+---
+
+## 🕸 Protecting more servers of a network
+
+SuperAuth on the authentication server is enough while nobody can reach the others directly. To protect them too, and to manage the plugin from any of them, install SuperAuth and SimpleCoreAPI on each one, with the **same MySQL or MariaDB database** as the proxy.
+
+- **Passes:** when the proxy moves a player who has authenticated, it leaves a one time pass in the database (name and IP, valid 15 seconds). The server they arrive at consumes it and lets them in, operators included. Who connects to that server directly has no pass and has to type their password, after the captcha.
+- **Shared settings:** the servers keep `config.yml` and the texts of `lang/` the same through the database, so a change made in the menus of one reaches the others in a few seconds. A change of settings starts the login of whoever is at it again; a change of texts does not. The first server to start shares its own; after that the database wins when a server starts, and a file edited by hand is shared while the server runs.
+- **Not shared:** `database.*`, `session.*`, `network.*`, `premium.autologin`, the place to log in and the scripts stay with each server. The proxy keeps its own configuration.
+- On each protected server set `network.auth-server` to the name of the authentication server: who arrives without a pass is sent there instead of being asked on the spot. Logging in there leaves a pass for the way back. Leave it empty on the authentication server itself.
+- On the protected servers leave `premium.autologin: false` and set `session.enabled: false`: with direct access, the IP of a session can be faked. Premium players arrive with a pass anyway.
+
+A pass is not a replacement for closing direct access to the servers: keep the firewall.
 
 ---
 

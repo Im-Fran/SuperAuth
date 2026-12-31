@@ -1,5 +1,6 @@
 package cl.franciscosolis.superauth.velocity
 
+import cl.franciscosolis.superauth.global.network.Passes
 import cl.franciscosolis.simplecoreapi.module.requireModule
 import cl.franciscosolis.simplecoreapi.modules.database.Database
 import cl.franciscosolis.simplecoreapi.modules.files.FilesModule
@@ -54,6 +55,7 @@ class SuperAuthVelocity @Inject constructor(
     private lateinit var auth: ProxyAuth
     private lateinit var translations: Translations
     private var antiVpn: AntiVpn? = null
+    private lateinit var passes: Passes
     private lateinit var gate: AttackGate
 
     @Subscribe
@@ -71,6 +73,7 @@ class SuperAuthVelocity @Inject constructor(
         antiVpn = antiVpn(config, logger::warn)
         database = openDatabase(this, config, dataDirectory.toFile())
         auth = ProxyAuth(UserRepository(database), PremiumRequests(database))
+        passes = Passes(database)
         gate = attackGate(settings.attack, AttackModeStore(database), logger::warn)
         translations = requireModule<TranslationsModule>().open(this, PROXY_TEXTS, settings.language ?: Locale.ENGLISH)
         authServerProblem(settings.authServer, server.allServers.map { it.serverInfo.name })?.let { error(it) }
@@ -140,11 +143,19 @@ class SuperAuthVelocity @Inject constructor(
     }
 
     @Subscribe(priority = LAST)
-    fun onPreConnect(event: ServerPreConnectEvent) {
-        val target = event.result.server.getOrNull() ?: return
-        if (!auth.mayConnect(event.player, target.serverInfo.name, settings.authServer)) {
+    fun onPreConnect(event: ServerPreConnectEvent): EventTask? {
+        val target = event.result.server.getOrNull() ?: return null
+        val player = event.player
+        if (!auth.mayConnect(player, target.serverInfo.name, settings.authServer)) {
             event.result = ServerPreConnectEvent.ServerResult.denied()
+            return null
         }
+        if (!player.currentServer.isPresent || !auth.isAuthenticated(player)) return null
+        // So that the server they go to does not ask again. They leave once it is written.
+        val issued = database.async { passes.issue(player.username, player.remoteAddress.address.hostAddress) }
+        return EventTask.resumeWhenComplete(issued.whenComplete { _, error ->
+            if (error != null) logger.error("Could not send {} with a pass", player.username, error)
+        })
     }
 
     // The backend, which filters them, gets every command of an unauthenticated player.

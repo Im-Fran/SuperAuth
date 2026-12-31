@@ -141,7 +141,7 @@ Para montarlo:
 - En el servidor de autenticación, `premium.autologin: true`. Viene desactivado: si alguien puede llegar al servidor sin pasar por un proxy de estilo BungeeCord, puede hacerse pasar por un jugador premium.
 - En el proxy, `auth-server` con el nombre de ese servidor. **Es obligatorio: sin él, el proxy no arranca.**
 
-Hasta identificarse, el jugador solo puede estar en `auth-server`. Basta con SuperAuth en el servidor de autenticación; si lo instalas en otros, pedirán la clave salvo sesión abierta (a los operadores, siempre).
+Hasta identificarse, el jugador solo puede estar en `auth-server`. Basta con SuperAuth en el servidor de autenticación; para proteger los demás, mira [Proteger más servidores de una network](#-proteger-más-servidores-de-una-network).
 
 Configuración del proxy (`config.yml`):
 
@@ -167,6 +167,20 @@ En un Paper `online-mode=false` sin proxy, con `premium.autologin: true` (solo u
 - Usa clases internas de Paper: probado con 26.3. Si una versión nueva las cambia, lo avisa en el log al arrancar y las cuentas premium vuelven a usar su clave.
 - No sirve para Bedrock (Geyser).
 - La idea viene de [FastLogin](https://github.com/TuxCoding/FastLogin) (MIT); no usa su código ni lo necesita, y no conviene instalar ambos.
+
+---
+
+## 🕸 Proteger más servidores de una network
+
+Basta con SuperAuth en el servidor de autenticación mientras nadie pueda llegar directo a los demás. Para protegerlos también, y manejar el plugin desde cualquiera, instala SuperAuth y SimpleCoreAPI en cada uno, con la **misma base MySQL o MariaDB** que el proxy.
+
+- **Pases:** cuando el proxy mueve a un jugador ya autenticado, deja en la base un pase de un solo uso (nombre e IP, válido 15 segundos). El servidor de destino lo consume y lo deja entrar, operadores incluidos. Quien se conecta directo a ese servidor no tiene pase y debe escribir su clave, después del captcha.
+- **Ajustes compartidos:** los servidores mantienen iguales `config.yml` y los textos de `lang/` a través de la base, así que un cambio hecho en los menús de uno llega a los demás en unos segundos. Un cambio de ajustes reinicia el login de quien esté en eso; uno de textos, no. El primer servidor en arrancar comparte los suyos; después, al arrancar un servidor manda la base, y un archivo editado a mano se comparte mientras el servidor está encendido.
+- **No se comparten:** `database.*`, `session.*`, `network.*`, `premium.autologin`, el lugar de inicio de sesión y los scripts quedan en cada servidor. El proxy mantiene su propia configuración.
+- En cada servidor protegido pon en `network.auth-server` el nombre del servidor de autenticación: quien llega sin pase es enviado ahí en vez de pedirle la clave en el sitio. Al identificarse ahí queda un pase para volver. En el propio servidor de autenticación déjalo vacío.
+- En los servidores protegidos deja `premium.autologin: false` y pon `session.enabled: false`: con acceso directo se puede falsificar la IP de una sesión. Los jugadores premium llegan igualmente con pase.
+
+El pase no reemplaza cerrar el acceso directo a los servidores: mantén el firewall.
 
 ---
 

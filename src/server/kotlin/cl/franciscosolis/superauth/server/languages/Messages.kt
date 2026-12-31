@@ -27,6 +27,9 @@ class Messages(
         forced ?: Locale.ENGLISH,
     )
 
+    /** Reads the files of `lang/` again. */
+    fun reload() = translations.reload()
+
     /** The language [viewer] reads. */
     fun locale(viewer: CommandSender): Locale = forced ?: platform.locale(viewer) ?: translations.defaultLocale
 
@@ -296,6 +299,8 @@ class Messages(
             "setting-help.auth.max-seconds" to "<gray>Whoever takes longer is kicked.",
             "setting-name.auth.reminder-seconds" to "<yellow>Reminder every (seconds)",
             "setting-help.auth.reminder-seconds" to "<gray>How often the chat reminder repeats.",
+            "setting-name.network.auth-server" to "<yellow>Authentication server",
+            "setting-help.network.auth-server" to "<gray>For a protected server: who arrives without logging in is sent there. Empty asks here.",
             "setting-name.titles.enabled" to "<yellow>Welcome titles",
             "setting-help.titles.enabled" to "<gray>A title on screen after getting in.",
             "setting-name.tab.show-heads" to "<yellow>Faces in the player list",
@@ -770,6 +775,8 @@ class Messages(
             "setting-help.auth.max-seconds" to "<gray>Quien tarde más es expulsado.",
             "setting-name.auth.reminder-seconds" to "<yellow>Recordatorio cada (segundos)",
             "setting-help.auth.reminder-seconds" to "<gray>Cada cuánto se repite el aviso del chat.",
+            "setting-name.network.auth-server" to "<yellow>Servidor de autenticación",
+            "setting-help.network.auth-server" to "<gray>En un servidor protegido: quien llega sin identificarse va ahí. Vacío pide la clave aquí.",
             "setting-name.titles.enabled" to "<yellow>Títulos de bienvenida",
             "setting-help.titles.enabled" to "<gray>Un título en pantalla al entrar.",
             "setting-name.tab.show-heads" to "<yellow>Cabezas en el tab",

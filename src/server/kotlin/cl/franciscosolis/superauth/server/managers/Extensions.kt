@@ -38,7 +38,8 @@ class Extensions(private val auth: ServerAuth) {
     /** [player] just got in; `null` [reason] means they registered. */
     fun after(player: Player, reason: LoginReason?) {
         if (reason == null) AfterRegisterEvent(player).fire() else AfterLoginEvent(player, reason).fire()
-        if (auth.settings.titles) {
+        // A pass arrival is a change of server, which needs no welcome.
+        if (auth.settings.titles && reason != LoginReason.PASS) {
             val key = if (reason == null) "title.register" else "title.login"
             auth.platform.title(player, auth.messages.get(key, player), auth.messages.get("$key-sub", player))
         }
@@ -148,7 +149,7 @@ class Extensions(private val auth: ServerAuth) {
     }
 
     // The proxy keeps them here until it hears they are authenticated, and needs a moment to act on it.
-    private fun connect(player: Player, server: String, tries: Int) {
+    fun connect(player: Player, server: String, tries: Int = 20) {
         auth.platform.runFor(player, 500.milliseconds) {
             // Who has not authenticated is only let into the authentication server: no need to wait.
             val unheard = auth.state.isAuthenticated(player.uniqueId) && !auth.state.proxyKnows(player.uniqueId)
