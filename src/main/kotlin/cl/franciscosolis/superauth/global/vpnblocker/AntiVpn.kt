@@ -18,7 +18,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-private const val DEFAULT_URL = "https://relaysniff-dev.franciscosolis.cl"
+private const val DEFAULT_URL = "https://relaysniff.franciscosolis.cl"
 private val DEFAULT_BLOCKED = listOf("tor", "proxy", "vpn")
 
 val ANTIVPN_DEFAULTS: Map<String, Any> = mapOf(

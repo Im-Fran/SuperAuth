@@ -326,7 +326,7 @@ Before letting someone in, SuperAuth asks [relaysniff](https://github.com/Im-Fra
 | Key | Default | |
 |---|---|---|
 | `antivpn.enabled` | `true` | |
-| `antivpn.url` | `https://relaysniff-dev.franciscosolis.cl` | This is the development environment: change to `https://relaysniff.franciscosolis.cl` once it is deployed |
+| `antivpn.url` | `https://relaysniff.franciscosolis.cl` | |
 | `antivpn.block` | `tor`, `proxy`, `vpn` | `hosting` also exists |
 
 With a proxy, **the proxy** makes the query: install SuperAuth on it and set these keys there. The server behind does not query and says so on startup.
