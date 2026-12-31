@@ -38,6 +38,7 @@ jobs:
               color: 3447003
             } end)
             | .title |= .[0:256] | .description |= .[0:4096]
+            | .author = { name: env.GITHUB_REPOSITORY, url: "\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)" }
             | { embeds: [.], allowed_mentions: { parse: [] } }
           ' "$GITHUB_EVENT_PATH" |
           curl --fail-with-body -sS -H 'Content-Type: application/json' --data-binary @- "$WEBHOOK"
@@ -67,6 +68,7 @@ jobs:
                   else $notes end),
                 color: (if .prerelease then 15844367 else 3066993 end)
               }
+            | .author = { name: env.GITHUB_REPOSITORY, url: "\(env.GITHUB_SERVER_URL)/\(env.GITHUB_REPOSITORY)" }
             | { embeds: [.], allowed_mentions: { parse: [] } }
           ' "$GITHUB_EVENT_PATH" |
           curl --fail-with-body -sS -H 'Content-Type: application/json' --data-binary @- "$WEBHOOK"
